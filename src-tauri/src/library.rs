@@ -7,7 +7,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
+pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 pub struct Library(pub PathBuf);
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -180,7 +180,9 @@ mod tests {
         assert!(!lib.audio(1).exists());
         // Silent PCM fixture, never sent to any audio device.
         let mut wav=b"RIFF\x28\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x80\x3e\0\0\x02\0\x10\0data\x04\0\0\0".to_vec();
-        wav.extend([0; 4]);
+        wav[4..8].copy_from_slice(&16036_u32.to_le_bytes());
+        wav[40..44].copy_from_slice(&16000_u32.to_le_bytes());
+        wav.resize(16044, 0);
         fs::write(&source, &wav)?;
         let art = vec![255, 216, 255, 217];
         let id = lib.import(&source, Some(art.clone()))?.id;
@@ -199,6 +201,14 @@ mod tests {
         assert_eq!(reopened.list()?[0].tags.title, "Edited");
         assert_eq!(reopened.cover(id)?, art);
         assert_eq!(fs::read(reopened.audio(id))?, wav);
+        let mut decoder = Decoder::try_from(File::open(reopened.audio(id))?)?;
+        assert_eq!(
+            decoder.total_duration(),
+            Some(std::time::Duration::from_secs(1))
+        );
+        decoder.try_seek(std::time::Duration::from_millis(500))?;
+        assert_eq!(decoder.next(), Some(0.0));
+        drop(decoder);
         fs::remove_dir_all(root)?;
         Ok(())
     }
