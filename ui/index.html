@@ -1,3 +1,27 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Vyra75</title><link rel="stylesheet" href="style.css"></head>
-<body><main><h1>Vyra75</h1></main><script type="module" src="main.js"></script></body></html>
+<body>
+<header><strong><i>V</i> Vyra75</strong><button type="button" class="primary" id="add">＋ Import audio</button></header>
+<main><h1>Library <small id="count"></small></h1>
+<section id="list" aria-label="Songs"><div id="empty"><span aria-hidden="true">♫</span><h2>Drop audio files here</h2><p>MP3, OGG Vorbis, WAV and FLAC</p><button id="browse" type="button">Choose files</button></div></section>
+<div role="status" id="notice"></div></main>
+<footer>
+<div class="line"><label for="volume">Volume</label><input id="volume" type="range" min="0" max="100" value="100"><output id="gain">100%</output><label class="boost"><input id="boost" type="checkbox"> Boost 500%</label></div>
+<div class="line"><label for="pan">Balance</label><div class="pan">L<input id="pan" type="range" min="-100" max="100" value="0">R</div><output id="side">Center</output><button type="button" id="reset">Center</button></div>
+<div class="player"><div id="current" class="song"><div class="cover">?</div><b>No track selected</b></div><button type="button" class="primary" id="play" disabled aria-label="Play">▶</button><time id="elapsed">0:00</time><input type="range" aria-label="Seek" id="seek" value="0" step="0.1" disabled><time id="total">0:00</time></div>
+</footer>
+<dialog id="crop"><h2>Cover art</h2><p id="filename"></p>
+<canvas id="preview" width="512" height="512" aria-label="Drag to reposition the image"></canvas>
+<label>Zoom <input id="zoom" type="range" min="1" max="4" step="0.01" value="1" disabled></label>
+<input id="file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+<button type="button" id="image">Choose image</button>
+<p id="problem" role="alert"></p>
+<div class="actions"><button type="button" id="cancel">Cancel</button><button type="button" id="skip">Skip cover</button><button type="button" id="use" class="primary" disabled>Use cover</button></div></dialog>
+<dialog id="editor"><form id="tags"><h2>Edit details</h2>
+<label>Title<input name="title" required maxlength="250"></label>
+<label>Artist<input name="artist" maxlength="250"></label>
+<label>Year<input name="year" inputmode="numeric" pattern="[0-9]{1,4}"></label>
+<label>Genre<input name="genre" maxlength="120"></label>
+<p id="editError" role="alert"></p>
+<div class="actions"><button id="close" type="button">Cancel</button><button class="primary" type="submit">Save changes</button></div></form></dialog>
+<script type="module" src="app.js"></script></body></html>

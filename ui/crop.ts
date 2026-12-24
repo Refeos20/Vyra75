@@ -1,0 +1,106 @@
+import { bounds } from "./main.js";
+
+const get = <T extends HTMLElement>(id: string) =>
+	document.getElementById(id) as T;
+const dialog = get<HTMLDialogElement>("crop"),
+	canvas = get<HTMLCanvasElement>("preview"),
+	zoom = get<HTMLInputElement>("zoom"),
+	file = get<HTMLInputElement>("file"),
+	use = get<HTMLButtonElement>("use");
+const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
+let bitmap: ImageBitmap | undefined,
+	x = 0,
+	y = 0,
+	request = 0;
+function draw() {
+	ctx.fillStyle = "#343836";
+	ctx.fillRect(0, 0, 512, 512);
+	if (!bitmap) {
+		ctx.fillStyle = "#bbb";
+		ctx.font = "bold 130px Segoe UI";
+		ctx.textAlign = "center";
+		ctx.fillText("?", 256, 300);
+		return;
+	}
+	const box = bounds(bitmap.width, bitmap.height, zoom.valueAsNumber, x, y);
+	x = box.x;
+	y = box.y;
+	ctx.drawImage(bitmap, x, y, box.w, box.h);
+}
+let px = 0,
+	py = 0;
+canvas.onpointerdown = (e) => {
+	canvas.setPointerCapture(e.pointerId);
+	px = e.clientX;
+	py = e.clientY;
+};
+canvas.onpointermove = (e) => {
+	if (!bitmap || !canvas.hasPointerCapture(e.pointerId)) return;
+	const scale = 512 / canvas.clientWidth;
+	x += (e.clientX - px) * scale;
+	y += (e.clientY - py) * scale;
+	px = e.clientX;
+	py = e.clientY;
+	draw();
+};
+let previous = 1;
+zoom.oninput = () => {
+	const ratio = zoom.valueAsNumber / previous;
+	x = 256 + (x - 256) * ratio;
+	y = 256 + (y - 256) * ratio;
+	previous = zoom.valueAsNumber;
+	draw();
+};
+get("image").onclick = () => file.click();
+file.onchange = async () => {
+	const choice = file.files?.[0];
+	if (!choice) return;
+	const token = ++request;
+	try {
+		if (choice.size > 20 * 1024 * 1024)
+			throw Error("Choose an image under 20 MB");
+		const next = await createImageBitmap(choice);
+		if (token !== request) {
+			next.close();
+			return;
+		}
+		bitmap?.close();
+		bitmap = next;
+		previous = 1;
+		zoom.value = "1";
+		zoom.disabled = false;
+		use.disabled = false;
+		const scale = 256 / Math.min(next.width, next.height);
+		x = 256 - next.width * scale;
+		y = 256 - next.height * scale;
+		get("problem").textContent = "Drag to reposition";
+		draw();
+	} catch (e) {
+		if (token === request) get("problem").textContent = String(e);
+	}
+};
+get("cancel").onclick = () => dialog.close("");
+get("skip").onclick = () => dialog.close("skip");
+use.onclick = () => dialog.close("use");
+export function chooseCover(name: string) {
+	get("filename").textContent = name;
+	get("problem").textContent = "";
+	file.value = "";
+	zoom.value = "1";
+	zoom.disabled = true;
+	use.disabled = true;
+	dialog.returnValue = "";
+	draw();
+	return new Promise<number[] | null | undefined>((resolve) => {
+		dialog.onclose = () => {
+			request++;
+			bitmap?.close();
+			bitmap = undefined;
+			if (dialog.returnValue === "use") {
+				const encoded = canvas.toDataURL("image/jpeg", 0.88).split(",")[1];
+				resolve(Array.from(atob(encoded), (c) => c.charCodeAt(0)));
+			} else resolve(dialog.returnValue === "skip" ? null : undefined);
+		};
+		dialog.showModal();
+	});
+}

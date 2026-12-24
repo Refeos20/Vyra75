@@ -1,0 +1,266 @@
+import { chooseCover } from "./crop.js";
+import { time } from "./main.js";
+
+type Tags = { title: string; artist: string; genre: string; year: string };
+type Track = { id: number; tags: Tags; duration: number; cover: boolean };
+type Status = { playing: boolean; position: number };
+declare global {
+	interface Window {
+		__TAURI__: {
+			core: {
+				invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T>;
+			};
+			webview: {
+				getCurrentWebview(): {
+					onDragDropEvent(
+						cb: (e: { payload: { type: string; paths: string[] } }) => void,
+					): Promise<unknown>;
+				};
+			};
+		};
+	}
+}
+const {
+	core: { invoke },
+	webview,
+} = window.__TAURI__;
+const get = <T extends HTMLElement = HTMLElement>(id: string) =>
+	document.getElementById(id) as T;
+const input = (id: string) => get<HTMLInputElement>(id);
+const list = get("list"),
+	play = get<HTMLButtonElement>("play"),
+	seek = input("seek"),
+	editor = get<HTMLDialogElement>("editor"),
+	form = get<HTMLFormElement>("tags");
+let selected: Track | undefined,
+	editing: Track | undefined,
+	count = 0,
+	playing = false,
+	seeking = false,
+	busy = false;
+function note(error: unknown) {
+	get("notice").textContent = String(error);
+}
+function el(tag: string, cls: string, text = "") {
+	const element = document.createElement(tag);
+	element.className = cls;
+	element.textContent = text;
+	return element;
+}
+const observer = new IntersectionObserver((entries) => {
+	for (const entry of entries) {
+		const node = entry.target as HTMLElement;
+		if (!entry.isIntersecting) {
+			node.textContent = "?";
+			continue;
+		}
+		invoke<ArrayBuffer>("artwork", { id: Number(node.dataset.id) })
+			.then((data) => {
+				if (!node.isConnected || !node.getClientRects().length) return;
+				const img = new Image();
+				img.alt = "";
+				const url = URL.createObjectURL(
+					new Blob([data], { type: "image/jpeg" }),
+				);
+				img.onload = () => URL.revokeObjectURL(url);
+				img.onerror = () => {
+					URL.revokeObjectURL(url);
+					node.textContent = "?";
+				};
+				img.src = url;
+				node.replaceChildren(img);
+			})
+			.catch(note);
+	}
+});
+function song(node: HTMLElement, t: Track) {
+	const old = node.querySelector(".cover");
+	if (old) observer.unobserve(old);
+	const cover = el("span", "cover", "?");
+	if (t.cover) {
+		cover.dataset.id = String(t.id);
+		observer.observe(cover);
+	}
+	const copy = el("span", "copy");
+	copy.append(
+		el("b", "", t.tags.title),
+		el("span", "info", t.tags.artist || "Unknown artist"),
+	);
+	node.replaceChildren(cover, copy);
+}
+function render(t: Track) {
+	const row = get(`row${t.id}`);
+	song(row.children[0] as HTMLElement, t);
+	row.children[1].textContent = [t.tags.genre, t.tags.year]
+		.filter(Boolean)
+		.join(" · ");
+	if (t === selected) song(get("current"), t);
+}
+function add(t: Track) {
+	get("empty")?.remove();
+	const row = el("div", "row"),
+		button = el("button", "song"),
+		edit = el("button", "", "Edit");
+	row.id = `row${t.id}`;
+	button.onclick = () => select(t);
+	edit.onclick = () => {
+		editing = t;
+		for (const [key, value] of Object.entries(t.tags))
+			(form.elements.namedItem(key) as HTMLInputElement).value = value;
+		get("editError").textContent = "";
+		editor.showModal();
+	};
+	row.append(
+		button,
+		el("span", "detail"),
+		el("time", "", t.duration ? time(t.duration) : "—"),
+		edit,
+	);
+	list.append(row);
+	render(t);
+	get("count").textContent = `${++count} ${count === 1 ? "track" : "tracks"}`;
+}
+form.onsubmit = async (e) => {
+	e.preventDefault();
+	const t = editing;
+	if (!t) return;
+	const tags = Object.fromEntries(new FormData(form)) as Tags;
+	tags.title = tags.title.trim();
+	try {
+		await invoke("edit", { id: t.id, tags });
+		t.tags = tags;
+		render(t);
+		editor.close();
+	} catch (err) {
+		get("editError").textContent = String(err);
+	}
+};
+get("close").onclick = () => editor.close();
+function update(status: Status) {
+	playing = status.playing;
+	play.textContent = playing ? "Ⅱ" : "▶";
+	play.setAttribute("aria-label", playing ? "Pause" : "Play");
+	if (!seeking) {
+		seek.value = String(status.position);
+		get("elapsed").textContent = time(status.position);
+	}
+}
+let serial = 0;
+async function transport(action: string, seconds?: number) {
+	const n = ++serial;
+	try {
+		const result = await invoke<Status>("transport", {
+			action,
+			id: selected?.id,
+			seconds,
+		});
+		if (n === serial) update(result);
+		return true;
+	} catch (err) {
+		note(err);
+		return false;
+	}
+}
+async function select(t: Track) {
+	if (busy) return;
+	busy = true;
+	list.querySelector(".active")?.classList.remove("active");
+	selected = t;
+	render(t);
+	get(`row${t.id}`).classList.add("active");
+	play.disabled = true;
+	seek.disabled = true;
+	seeking = false;
+	update({ playing: false, position: 0 });
+	seek.max = String(t.duration);
+	get("total").textContent = t.duration ? time(t.duration) : "—";
+	if (await transport("load")) {
+		play.disabled = false;
+		seek.disabled = !t.duration;
+	}
+	busy = false;
+}
+play.onclick = async () => {
+	if (!busy) {
+		busy = true;
+		await transport("toggle");
+		busy = false;
+	}
+};
+seek.oninput = () => {
+	seeking = true;
+	get("elapsed").textContent = time(seek.valueAsNumber);
+};
+seek.onchange = async () => {
+	const pos = seek.valueAsNumber;
+	seeking = false;
+	await transport("seek", pos);
+};
+seek.onpointercancel = () => {
+	seeking = false;
+};
+let polling = false;
+setInterval(async () => {
+	if (!playing || busy || polling || seeking) return;
+	polling = true;
+	await transport("status");
+	polling = false;
+}, 300);
+const volume = input("volume"),
+	boost = input("boost"),
+	pan = input("pan");
+function mix() {
+	volume.max = boost.checked ? "500" : "100";
+	const balance = pan.valueAsNumber;
+	get("gain").textContent = `${volume.value}%`;
+	get("side").textContent = balance
+		? `${balance < 0 ? "L" : "R"} ${Math.abs(balance)}`
+		: "Center";
+	invoke("mix", {
+		volume: volume.valueAsNumber,
+		boost: boost.checked,
+		balance,
+	}).catch(note);
+}
+volume.oninput = boost.onchange = pan.oninput = mix;
+get("reset").onclick = () => {
+	pan.value = "0";
+	mix();
+};
+let importing = false;
+async function batch(paths: string[]) {
+	if (importing || editor.open || !paths.length) return;
+	importing = true;
+	const errors: string[] = [];
+	try {
+		for (const path of paths) {
+			const name = path.split(/[\\/]/).pop() || path;
+			const cover = await chooseCover(name);
+			if (cover === undefined) break;
+			note(`Importing ${name}…`);
+			try {
+				add(await invoke<Track>("import", { path, cover }));
+			} catch (err) {
+				errors.push(`${name} — ${err}`);
+			}
+		}
+		note(errors.join("\n"));
+	} finally {
+		importing = false;
+	}
+}
+async function pick() {
+	if (!importing) await batch(await invoke<string[]>("pick"));
+}
+async function init() {
+	get("add").onclick = get("browse").onclick = () => pick().catch(note);
+	for (const t of await invoke<Track[]>("list")) add(t);
+	await webview.getCurrentWebview().onDragDropEvent(({ payload }) => {
+		document.body.classList.toggle(
+			"drag",
+			["enter", "over"].includes(payload.type),
+		);
+		if (payload.type === "drop") batch(payload.paths).catch(note);
+	});
+}
+init().catch(note);
