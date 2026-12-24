@@ -1,7 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 #![forbid(unsafe_code)]
 
+mod audio;
 mod library;
+use audio::{Action, Player, Status};
 use library::{Library, Tags, Track};
 use tauri::{Manager, State};
 use tauri_plugin_dialog::DialogExt;
@@ -53,15 +55,41 @@ fn edit(library: State<Library>, id: i64, tags: Tags) -> Result<(), String> {
     library.edit(id, tags).map_err(message)
 }
 
+#[tauri::command]
+fn mix(player: State<Player>, volume: u16, boost: bool, balance: i16) {
+    player.levels.set(volume, boost, balance)
+}
+
+#[tauri::command]
+async fn transport(
+    player: State<'_, Player>,
+    library: State<'_, Library>,
+    action: String,
+    id: Option<i64>,
+    seconds: Option<f64>,
+) -> Result<Status, String> {
+    let request = match action.as_str() {
+        "load" => Action::Load(library.audio(id.ok_or("Missing track")?)),
+        "toggle" => Action::Toggle,
+        "seek" => Action::Seek(seconds.ok_or("Missing position")?),
+        "status" => Action::Status,
+        _ => return Err("Unknown playback action".into()),
+    };
+    player.send(request)
+}
+
 fn main() {
     tauri::Builder::default()
+        .manage(Player::start())
         .setup(|app| {
             app.manage(
                 Library::open(app.path().app_local_data_dir()?.join("Library")).map_err(message)?,
             );
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![pick, import, list, artwork, edit])
+        .invoke_handler(tauri::generate_handler![
+            pick, import, list, artwork, edit, mix, transport
+        ])
         .plugin(tauri_plugin_dialog::init())
         .run(tauri::generate_context!())
         .expect("Unable to start Vyra75");
