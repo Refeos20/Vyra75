@@ -1,8 +1,67 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 #![forbid(unsafe_code)]
 
+mod library;
+use library::{Library, Tags, Track};
+use tauri::{Manager, State};
+use tauri_plugin_dialog::DialogExt;
+
+fn message(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+
+#[tauri::command]
+async fn pick(app: tauri::AppHandle) -> Vec<std::path::PathBuf> {
+    app.dialog()
+        .file()
+        .add_filter("Audio", &["mp3", "ogg", "oga", "wav", "flac", "wave"])
+        .add_filter("All files", &["*"])
+        .blocking_pick_files()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|f| f.into_path().ok())
+        .collect()
+}
+
+#[tauri::command]
+async fn import(
+    library: State<'_, Library>,
+    path: std::path::PathBuf,
+    cover: Option<Vec<u8>>,
+) -> Result<Track, String> {
+    let lib = Library(library.0.clone());
+    tauri::async_runtime::spawn_blocking(move || lib.import(&path, cover).map_err(message))
+        .await
+        .map_err(message)?
+}
+
+#[tauri::command]
+fn list(library: State<Library>) -> Result<Vec<Track>, String> {
+    library.list().map_err(message)
+}
+
+#[tauri::command]
+fn artwork(library: State<Library>, id: i64) -> Result<tauri::ipc::Response, String> {
+    library
+        .cover(id)
+        .map(tauri::ipc::Response::new)
+        .map_err(message)
+}
+
+#[tauri::command]
+fn edit(library: State<Library>, id: i64, tags: Tags) -> Result<(), String> {
+    library.edit(id, tags).map_err(message)
+}
+
 fn main() {
     tauri::Builder::default()
+        .setup(|app| {
+            app.manage(
+                Library::open(app.path().app_local_data_dir()?.join("Library")).map_err(message)?,
+            );
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![pick, import, list, artwork, edit])
         .plugin(tauri_plugin_dialog::init())
         .run(tauri::generate_context!())
         .expect("Unable to start Vyra75");

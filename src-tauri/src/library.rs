@@ -1,0 +1,205 @@
+use rodio::{Decoder, Source};
+use rusqlite::{params, Connection};
+use serde::{Deserialize, Serialize};
+use std::{
+    fs::{self, File, OpenOptions},
+    io,
+    path::{Path, PathBuf},
+};
+
+pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
+pub struct Library(pub PathBuf);
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct Tags {
+    pub title: String,
+    pub artist: String,
+    pub year: String,
+    pub genre: String,
+}
+
+#[derive(Serialize, Debug)]
+pub struct Track {
+    pub id: i64,
+    pub tags: Tags,
+    pub duration: f64,
+    pub cover: bool,
+}
+
+impl Library {
+    pub fn open(root: PathBuf) -> Result<Self> {
+        fs::create_dir_all(&root)?;
+        let library = Self(root);
+        library.db()?.execute_batch(
+            "CREATE TABLE IF NOT EXISTS tracks(
+            id INTEGER PRIMARY KEY, title TEXT NOT NULL, artist TEXT NOT NULL DEFAULT '',
+            year TEXT NOT NULL DEFAULT '', genre TEXT NOT NULL DEFAULT '',
+            duration REAL NOT NULL DEFAULT 0, cover BLOB
+        )",
+        )?;
+        Ok(library)
+    }
+
+    fn db(&self) -> Result<Connection> {
+        Ok(Connection::open(self.0.join("library.sqlite"))?)
+    }
+
+    pub fn audio(&self, id: i64) -> PathBuf {
+        self.0.join(format!("{id}.audio"))
+    }
+
+    pub fn list(&self) -> Result<Vec<Track>> {
+        let db = self.db()?;
+        let mut query = db.prepare(
+            "SELECT id,title,artist,year,genre,duration,cover IS NOT NULL FROM tracks ORDER BY id",
+        )?;
+        let rows = query.query_map([], |r| {
+            Ok(Track {
+                id: r.get(0)?,
+                tags: Tags {
+                    title: r.get(1)?,
+                    artist: r.get(2)?,
+                    year: r.get(3)?,
+                    genre: r.get(4)?,
+                },
+                duration: r.get(5)?,
+                cover: r.get(6)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn cover(&self, id: i64) -> Result<Vec<u8>> {
+        Ok(self
+            .db()?
+            .query_row("SELECT cover FROM tracks WHERE id=?", [id], |r| r.get(0))?)
+    }
+
+    pub fn edit(&self, id: i64, tags: Tags) -> Result<()> {
+        if tags.title.trim().is_empty() {
+            return Err("Enter a title".into());
+        }
+        if self.db()?.execute(
+            "UPDATE tracks SET title=?,artist=?,year=?,genre=? WHERE id=?",
+            params![tags.title.trim(), tags.artist, tags.year, tags.genre, id],
+        )? != 1
+        {
+            return Err("Track unavailable".into());
+        }
+        Ok(())
+    }
+
+    pub fn import(&self, path: &Path, cover: Option<Vec<u8>>) -> Result<Track> {
+        if cover
+            .as_ref()
+            .is_some_and(|v| v.len() > 1_000_000 || !v.starts_with(&[255, 216, 255]))
+        {
+            return Err("Invalid cover".into());
+        }
+        if !path.is_file() {
+            return Err("Select an audio file".into());
+        }
+        let mut input = File::open(path)?;
+        let title = path
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
+        let mut db = self.db()?;
+        let tx = db.transaction()?;
+        tx.execute(
+            "INSERT INTO tracks(title,cover) VALUES(?,?)",
+            params![title, cover],
+        )?;
+        let mut id = tx.last_insert_rowid();
+        // Skip orphaned copies left by a previous interrupted import.
+        let mut out = loop {
+            match OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(self.audio(id))
+            {
+                Ok(file) => break file,
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => id += 1,
+                Err(e) => return Err(e.into()),
+            }
+        };
+        let target = self.audio(id);
+        let result = (|| -> Result<Track> {
+            io::copy(&mut input, &mut out)?;
+            out.sync_all()?;
+            drop(out);
+            let mut decoder = Decoder::try_from(File::open(&target)?)
+                .map_err(|_| "Unsupported or damaged audio")?;
+            if decoder.next().is_none() {
+                return Err("No playable audio".into());
+            }
+            let duration = decoder.total_duration().unwrap_or_default().as_secs_f64();
+            tx.execute(
+                "UPDATE tracks SET id=?,duration=? WHERE id=?",
+                params![id, duration, tx.last_insert_rowid()],
+            )?;
+            tx.commit()?;
+            Ok(Track {
+                id,
+                tags: Tags {
+                    title,
+                    artist: String::new(),
+                    year: String::new(),
+                    genre: String::new(),
+                },
+                duration,
+                cover: cover.is_some(),
+            })
+        })();
+        if result.is_err() {
+            let _ = fs::remove_file(target);
+        }
+        result
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn managed_copy_survives_restart() -> Result<()> {
+        let root = std::env::temp_dir().join(format!(
+            "vyra-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)?
+                .as_nanos()
+        ));
+        let lib = Library::open(root.join("library"))?;
+        let source = root.join("sample.wav");
+        fs::write(&source, b"broken")?;
+        assert!(lib.import(&source, None).is_err());
+        assert_eq!(fs::read(&source)?, b"broken");
+        assert!(lib.list()?.is_empty());
+        assert!(!lib.audio(1).exists());
+        // Silent PCM fixture, never sent to any audio device.
+        let mut wav=b"RIFF\x28\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x80\x3e\0\0\x02\0\x10\0data\x04\0\0\0".to_vec();
+        wav.extend([0; 4]);
+        fs::write(&source, &wav)?;
+        let art = vec![255, 216, 255, 217];
+        let id = lib.import(&source, Some(art.clone()))?.id;
+        assert_eq!(fs::read(&source)?, wav);
+        fs::remove_file(source)?;
+        lib.edit(
+            id,
+            Tags {
+                title: "Edited".into(),
+                artist: "A".into(),
+                year: "2020".into(),
+                genre: "Jazz".into(),
+            },
+        )?;
+        let reopened = Library::open(lib.0)?;
+        assert_eq!(reopened.list()?[0].tags.title, "Edited");
+        assert_eq!(reopened.cover(id)?, art);
+        assert_eq!(fs::read(reopened.audio(id))?, wav);
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
+}
