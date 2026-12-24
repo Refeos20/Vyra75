@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "ESNext", "strict": true,
+    "noUnusedLocals": true, "noUnusedParameters": true,
+    "rootDir": "ui", "outDir": "dist", "noEmitOnError": true
+  },
+  "include": ["ui/*.ts"]
+}

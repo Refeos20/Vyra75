@@ -1,0 +1,21 @@
+[package]
+name = "vyra75"
+version = "0.1.0"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+tauri = "2"
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+rodio = { version = "0.21.1", default-features = false, features = ["playback", "mp3", "vorbis", "wav", "flac"] }
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+strip = true
+lto = "thin"

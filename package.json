@@ -1,0 +1,16 @@
+{
+  "name": "vyra75",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc && node build.mjs",
+    "tauri": "tauri",
+    "verify": "npm run build && biome check ui build.mjs && node --test tests/*.test.mjs && cd src-tauri && cargo fmt --check && cargo build && cargo clippy --all-targets -- -D warnings && cargo test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.2.0",
+    "@tauri-apps/cli": "^2.5.0",
+    "typescript": "~5.9.3"
+  }
+}
