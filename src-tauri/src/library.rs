@@ -208,6 +208,16 @@ impl Library {
 }
 
 #[cfg(test)]
+pub(crate) fn silent_fixture() -> Vec<u8> {
+    // Silent PCM fixture, never sent to any audio device.
+    let mut wav=b"RIFF\x28\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x80\x3e\0\0\x02\0\x10\0data\x04\0\0\0".to_vec();
+    wav[4..8].copy_from_slice(&16036_u32.to_le_bytes());
+    wav[40..44].copy_from_slice(&16000_u32.to_le_bytes());
+    wav.resize(16044, 0);
+
+    wav
+}
+#[cfg(test)]
 mod tests {
     use super::*;
     #[test]
@@ -226,11 +236,7 @@ mod tests {
         assert_eq!(fs::read(&source)?, b"broken");
         assert!(lib.list()?.is_empty());
         assert!(!lib.audio(1).exists());
-        // Silent PCM fixture, never sent to any audio device.
-        let mut wav=b"RIFF\x28\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x80\x3e\0\0\x02\0\x10\0data\x04\0\0\0".to_vec();
-        wav[4..8].copy_from_slice(&16036_u32.to_le_bytes());
-        wav[40..44].copy_from_slice(&16000_u32.to_le_bytes());
-        wav.resize(16044, 0);
+        let wav = silent_fixture();
         fs::write(&source, &wav)?;
         let art = vec![255, 216, 255, 217];
         let id = lib.import(&source, Some(art.clone()))?.id;

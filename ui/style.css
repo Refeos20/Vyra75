@@ -416,7 +416,7 @@ p {
 	border-radius: 12px;
 	gap: 10px;
 }
-.row:hover {
+.row:where(:hover) {
 	background: #ffffff07;
 }
 .row.active {
@@ -733,11 +733,378 @@ body.drag #crop canvas {
 	border-radius: 8px;
 	z-index: 5;
 }
-#repeat:is(:hover, :focus-visible) #loopTip {
+#repeat:where(:hover, :focus-visible) #loopTip {
 	opacity: 1;
 	transform: translate(-50%, 0);
 	transition-delay: 0.45s;
 }
 #seek {
 	min-width: 54px;
+}
+#repeatCount:empty {
+	display: none;
+}
+#repeat svg {
+	display: block;
+	flex: none;
+}
+#fx {
+	position: relative;
+}
+#options,
+#tabs button {
+	border-color: var(--edge);
+	background: #161325ee;
+}
+#options svg,
+#tabs svg,
+#list .trash svg {
+	width: 18px;
+	height: 18px;
+	stroke: currentColor;
+	fill: none;
+	stroke-width: 1.75;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+#effects {
+	position: absolute;
+	top: calc(100% + 10px);
+	right: 0;
+	width: 222px;
+	border: 1px solid var(--edge);
+	background: #191627;
+	border-radius: 14px;
+	box-shadow: 0 12px 38px #0009;
+	padding: 9px;
+	z-index: 6;
+}
+#effects label,
+#settings label {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 9px;
+	cursor: pointer;
+	border-radius: 8px;
+}
+#effects label:where(:hover) {
+	background: var(--tint);
+}
+#effects label:where(:has(input:disabled)) {
+	opacity: 0.5;
+}
+#effects label:where(:first-child) {
+	border-bottom: 1px solid var(--line);
+	font-weight: 600;
+}
+#effects input,
+#settings input {
+	width: 16px;
+	height: 16px;
+}
+.no-motion .star,
+.no-motion #disc::before,
+.no-twinkle .star,
+.no-rotate #disc::before {
+	animation: none;
+}
+.no-motion .star,
+.no-twinkle .star {
+	opacity: 0.55;
+}
+.no-motion :is(button),
+.no-motion #spectrum,
+.no-motion #repeat #loopTip {
+	transition: none;
+}
+.no-showSky #galaxy {
+	display: none;
+}
+.no-glass :is(header, main, footer, #toolPanel) {
+	background: #141121;
+}
+#deck {
+	width: clamp(500px, 54vw, 730px);
+}
+#tools {
+	position: absolute;
+	top: calc(78px + clamp(18px, 4vh, 42px));
+	right: var(--pad);
+	left: calc(var(--pad) + clamp(500px, 54vw, 730px) + clamp(16px, 2.4vw, 36px));
+	max-width: 530px;
+	display: grid;
+	gap: 12px;
+}
+#tabs {
+	display: flex;
+	gap: 6px;
+}
+#tabs button {
+	flex: 1;
+	min-width: 0;
+	padding: 10px 5px;
+	font-size: 13px;
+	border-radius: 11px;
+	gap: 6px;
+	color: var(--muted);
+}
+#tabs button:where([aria-pressed="true"]) {
+	color: var(--accent);
+	border-color: var(--accent);
+	background: #211b33;
+}
+#tabs button:where(:hover) {
+	color: white;
+}
+#queueSize {
+	font-size: 11px;
+	min-width: 16px;
+	color: var(--accent);
+}
+#toolPanel {
+	border-radius: 18px;
+	background: linear-gradient(125deg, #181425ed, #110e1cd4);
+	border: 1px solid var(--edge);
+	padding: 17px 19px;
+	box-shadow: 0 12px 36px #0002;
+}
+#toolPanel h2 {
+	font-size: 17px;
+	margin: 0 0 10px;
+}
+.toolHeading,
+#pending > div {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	font-weight: 600;
+}
+#live {
+	color: var(--accent);
+	font-size: 12px;
+}
+#wave {
+	display: flex;
+	gap: clamp(1px, 0.27vw, 5px);
+	height: clamp(54px, 10vh, 100px);
+	margin-top: 8px;
+}
+#wave span {
+	position: relative;
+	flex: 1;
+}
+#wave span::before {
+	content: "";
+	position: absolute;
+	inset: calc(50% - 1.5px - var(--l, 0%)) 0 calc(50% - 1.5px - var(--r, 0%));
+	border-radius: 8px;
+	background: linear-gradient(
+		var(--accent),
+		hsl(calc(var(--hue) + 35) 90% 78%)
+	);
+	transition: inset 0.08s linear;
+}
+#settings label {
+	padding: 9px 0;
+	justify-content: space-between;
+	font-size: 13px;
+}
+#settings select {
+	border: 1px solid var(--edge);
+	color: inherit;
+	background: #211e33;
+	padding: 6px;
+	border-radius: 8px;
+	font: inherit;
+	min-width: 0;
+}
+#settings p {
+	margin: 0;
+	line-height: 1.45;
+}
+#pending {
+	overflow: auto;
+	max-height: 34vh;
+	font-size: 13px;
+	color: var(--muted);
+	margin: 14px 0;
+}
+#pending > div {
+	border-bottom: 1px solid var(--line);
+	padding: 5px 0;
+}
+#pending button,
+#clearQueue {
+	padding: 5px 9px;
+	font-size: 13px;
+}
+#nextQueued {
+	font-size: 13px;
+	padding: 8px 12px;
+}
+.row {
+	gap: 7px;
+	padding: 6px;
+}
+.row .grip,
+.row .addQueue,
+.row .trash {
+	padding: 4px;
+	width: 25px;
+	height: 32px;
+	flex: none;
+	background: none;
+	color: var(--muted);
+}
+.row .grip {
+	order: -1;
+	cursor: grab;
+	touch-action: none;
+	font-size: 18px;
+	width: 19px;
+}
+.row .addQueue {
+	order: 1;
+	font-size: 21px;
+	color: var(--accent);
+}
+.row .trash {
+	order: 2;
+}
+.row .trash:hover,
+#confirmDelete {
+	color: #ffafbe;
+	background: #5d2739;
+}
+.moving {
+	background: var(--tint);
+	box-shadow: inset 0 0 0 1px var(--accent);
+}
+.row .detail {
+	max-width: 14%;
+}
+#deleteName {
+	margin-top: 14px;
+	font-size: 16px;
+	color: var(--accent);
+}
+@media (max-width: 1020px) {
+	#tabs button span {
+		display: none;
+	}
+	#tabs button {
+		padding: 7px 4px;
+	}
+	#toolPanel {
+		padding: 12px;
+	}
+	#settings label {
+		flex-wrap: wrap;
+	}
+}
+@media (max-width: 830px) {
+	#tools {
+		position: static;
+		order: -1;
+		display: flex;
+		align-items: stretch;
+		gap: 9px;
+		max-width: none;
+		margin: 12px var(--pad) 0;
+	}
+	header {
+		order: -2;
+	}
+	#tabs {
+		flex-direction: column;
+		justify-content: center;
+		flex: none;
+		width: 108px;
+		gap: 3px;
+	}
+	#tabs button {
+		padding: 4px;
+		font-size: 12px;
+	}
+	#tabs button span {
+		display: inline;
+	}
+	#tabs svg {
+		width: 14px;
+		height: 14px;
+	}
+	#toolPanel {
+		height: 111px;
+		padding: 9px 14px;
+		overflow: auto;
+		flex: 1;
+		min-width: 0;
+		border-radius: 13px;
+	}
+	#deck {
+		width: auto;
+		margin-block: 12px;
+		gap: 10px;
+	}
+	#wave {
+		height: 59px;
+	}
+	#settings h2 {
+		display: none;
+	}
+	#settings label {
+		padding: 1px 0;
+	}
+	#settings p {
+		font-size: 11px;
+	}
+	#settings select {
+		padding: 3px;
+	}
+	#pending {
+		max-height: none;
+		margin: 5px 0;
+	}
+	#options {
+		padding-inline: 9px;
+	}
+	#effects {
+		right: -60px;
+	}
+}
+@media (max-height: 650px) and (min-width: 831px) {
+	#tools {
+		top: 74px;
+	}
+}
+@media (max-width: 620px) {
+	header button {
+		font-size: 12px;
+		padding: 9px;
+	}
+	#options svg {
+		display: none;
+	}
+	.row .detail {
+		display: none;
+	}
+	.row .song {
+		gap: 6px;
+	}
+	.toolbar {
+		gap: 5px;
+	}
+	#switcher {
+		font-size: 18px;
+	}
+	#effects {
+		right: -107px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	#wave span::before {
+		transition: none;
+	}
 }

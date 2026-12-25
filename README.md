@@ -31,7 +31,7 @@ On this workstation, Visual Studio 2019 produced an intermittent LNK1000 error. 
 
 If Git flags the sandbox-created repository owner, use `git -c safe.directory=D:/Vyra75 status` in this checkout. This applies only to that command.
 
-The integrated development build passed TypeScript, Biome, rustfmt, Clippy, two frontend tests and two Rust tests. A startup check confirmed SQLite initialization. Desktop interaction and listening checks in PLAN.md remain manual.
+The integrated development build passed TypeScript, Biome, rustfmt, Clippy, two frontend tests and eleven Rust tests. A startup check confirmed SQLite initialization. Desktop interaction and listening checks in PLAN.md remain manual.
 
 ## Window startup check
 
@@ -54,8 +54,18 @@ Open **Theme** in the top bar and drag the spectrum to change the accent and gal
 
 ## Repeat and motion
 
-The button beside Play cycles through off, repeat song once, repeat song forever, repeat playlist once and repeat playlist forever. Hover or focus it with Tab to see the current mode. Once means one extra play. Playlist once finishes the current pass before playing the list from the beginning one more time. Off stops at the end of the current song.
+The button beside Play cycles through off, repeat song once, repeat song forever, repeat playlist once and repeat playlist forever. Hover or focus it with Tab to see the current mode. Once means one extra play. Playlist once finishes the current pass before playing the list from the beginning one more time. Off follows your playback direction and stops at the end of the list.
 
-Selecting a track captures its playlist in display order. Browsing another playlist leaves that playback queue intact. Select a track again to pick up playlist edits. The audio worker handles repeat even while minimized.
+Selecting a track captures its playlist in display order. Browsing another playlist leaves that playback queue intact. Dragging tracks in the playing list updates its order immediately. Select a track again to pick up playlist membership edits. The audio worker handles repeat even while minimized.
 
 The build generates the spiral texture locally using Node.js (tested with Node 26). The background follows the theme hue and respects reduced-motion preferences.
+
+## Queue, order and playback
+
+Use **+** on a song to put it in the session queue. Queued songs play in insertion order, then playback resumes from the playlist position you left. Use **Play next now** to skip to the first queued song. Song repeat takes priority until it finishes or you skip. The queue resets on exit.
+
+Drag the dotted handle on the left of a song, or focus it and press ↑ or ↓. All songs and each custom playlist save their own order. A trash button opens a confirmation before removing the managed audio, cover, metadata and playlist entries. To keep the song in the library, uncheck it in the playlist editor instead.
+
+The right panel opens on the stereo visualizer. The two sides of the graph show recent left and right channel peaks. **Playback** lets you move down (default), move up, or stop after each song. Optional crossfade overlaps tracks for up to three seconds, shortened for short tracks and skipped when duration is unknown.
+
+**Effects** in the top bar saves individual display preferences locally. Turning off Animations stops galaxy rotation, twinkling and level-history animation. Turning off Galaxy background hides the entire star field. The visualizer stops sampling whenever hidden.

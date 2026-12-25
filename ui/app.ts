@@ -1,12 +1,22 @@
 import "./theme.js";
 import "./stars.js";
 import { chooseCover, dropCover } from "./crop.js";
+import { grip } from "./drag.js";
 import { time } from "./main.js";
-import { include, register, restore } from "./playlists.js";
+import { type Command, connect, enqueue, syncPanel } from "./panels.js";
+import {
+	include,
+	register,
+	restore,
+	scope,
+	unregister,
+	visibleIds,
+} from "./playlists.js";
 
 type Tags = { title: string; artist: string; genre: string; year: string };
 type Track = { id: number; tags: Tags; duration: number; cover: boolean };
 type Status = {
+	pending?: number[];
 	playing: boolean;
 	position: number;
 	mode?: Mode;
@@ -106,10 +116,91 @@ function render(t: Track) {
 		.join(" · ");
 	if (t === selected) song(get("current"), t);
 }
+async function control(command: Command) {
+	const n = ++serial;
+	try {
+		const result = await invoke<Status>("control", { command });
+		if (n === serial) update(result);
+	} catch (err) {
+		note(err);
+	}
+}
+let playingScope = -1;
+let deleting: Track | undefined;
+const deletion = get<HTMLDialogElement>("deleteDialog");
+get("keep").onclick = () => deletion.close();
+get("confirmDelete").onclick = async () => {
+	const track = deleting;
+	if (!track) return;
+	const confirm = get<HTMLButtonElement>("confirmDelete");
+	confirm.disabled = true;
+	try {
+		const state = await invoke<Status>("delete_track", { id: track.id });
+		++serial;
+		const row = get(`row${track.id}`);
+		const art = row.querySelector(".cover");
+		if (art) observer.unobserve(art);
+		row.remove();
+		library.delete(track.id);
+		unregister(track.id);
+		count--;
+		get("empty").hidden = count > 0 || scope() !== 0;
+		if (track === selected) {
+			selected = undefined;
+			const current = get("current");
+			const cover = current.querySelector(".cover");
+			if (cover) observer.unobserve(cover);
+			current.replaceChildren(
+				el("div", "cover", "?"),
+				el("b", "", "No track selected"),
+			);
+			play.disabled = true;
+			seek.disabled = true;
+			get("total").textContent = "0:00";
+		}
+		update(state);
+		deletion.close();
+	} catch (err) {
+		get("deleteError").textContent = String(err);
+	} finally {
+		confirm.disabled = false;
+	}
+};
+function rowActions(t: Track, row: HTMLElement) {
+	row.dataset.id = String(t.id);
+	const drag = grip(
+		t.id,
+		row,
+		(key, tracks) => {
+			if (playingScope === key) control({ kind: "order", tracks });
+		},
+		note,
+	);
+	const plus = el("button", "addQueue", "+");
+	plus.title = "Add to queue";
+	plus.setAttribute("aria-label", `Queue ${t.tags.title}`);
+	plus.onclick = () => enqueue(t.id);
+	const trash = el("button", "trash");
+	trash.title = "Delete from library";
+	trash.setAttribute("aria-label", `Delete ${t.tags.title} from library`);
+	const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+	icon.setAttribute("viewBox", "0 0 24 24");
+	const path = document.createElementNS(icon.namespaceURI, "path");
+	path.setAttribute("d", "M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7");
+	icon.append(path);
+	trash.append(icon);
+	trash.onclick = () => {
+		deleting = t;
+		get("deleteName").textContent = t.tags.title;
+		get("deleteError").textContent = "";
+		deletion.showModal();
+	};
+	row.append(drag, plus, trash);
+}
 function add(t: Track) {
 	register(t);
 	library.set(t.id, t);
-	get("empty")?.remove();
+	get("empty").hidden = true;
 	const row = el("div", "row"),
 		button = el("button", "song"),
 		edit = el("button", "", "Edit");
@@ -128,6 +219,7 @@ function add(t: Track) {
 		el("time", "", t.duration ? time(t.duration) : "—"),
 		edit,
 	);
+	rowActions(t, row);
 	list.append(row);
 	render(t);
 	get("count").textContent = `${++count} ${count === 1 ? "track" : "tracks"}`;
@@ -193,10 +285,18 @@ function update(status: Status) {
 	if (status.mode && status.mode !== repeat) showMode(status.mode);
 	if (status.id && status.id !== selected?.id) {
 		const track = library.get(status.id);
-		if (track) highlight(track);
+		if (track) {
+			highlight(track);
+			play.disabled = false;
+		}
 	}
 	if (status.failure) note(status.failure);
 	playing = status.playing;
+	if (status.pending) {
+		syncPanel(playing, status.pending);
+		play.disabled = !selected && !status.pending.length;
+		pendingCount = status.pending.length;
+	}
 	play.textContent = playing ? "Ⅱ" : "▶";
 	play.setAttribute("aria-label", playing ? "Pause" : "Play");
 	if (!seeking) {
@@ -204,6 +304,7 @@ function update(status: Status) {
 		get("elapsed").textContent = time(status.position);
 	}
 }
+let pendingCount = 0;
 let serial = 0;
 async function transport(action: string, seconds?: number, mode?: Mode) {
 	const n = ++serial;
@@ -212,10 +313,7 @@ async function transport(action: string, seconds?: number, mode?: Mode) {
 			action,
 			id: selected?.id,
 			mode,
-			tracks:
-				action === "load"
-					? Array.from(library.keys()).filter((id) => !get(`row${id}`).hidden)
-					: undefined,
+			tracks: action === "load" ? visibleIds() : undefined,
 			seconds,
 		});
 		if (n === serial) update(result);
@@ -229,6 +327,7 @@ async function select(t: Track) {
 	if (busy) return;
 	busy = true;
 	highlight(t);
+	playingScope = scope();
 	play.disabled = true;
 	seek.disabled = true;
 	seeking = false;
@@ -242,7 +341,8 @@ async function select(t: Track) {
 play.onclick = async () => {
 	if (!busy) {
 		busy = true;
-		await transport("toggle");
+		if (!selected && pendingCount) await control({ kind: "next" });
+		else await transport("toggle");
 		busy = false;
 	}
 };
@@ -318,6 +418,10 @@ async function init() {
 	get("add").onclick = get("browse").onclick = () => pick().catch(note);
 	for (const t of await invoke<Track[]>("list")) add(t);
 	await restore();
+	await connect(
+		control,
+		(id) => library.get(id)?.tags.title ?? "Unavailable track",
+	);
 	await webview.getCurrentWebview().onDragDropEvent(({ payload }) => {
 		document.body.classList.toggle(
 			"drag",
@@ -335,6 +439,10 @@ async function checkRender() {
 		"switcher",
 		"create",
 		"theme",
+		"options",
+		"visualTab",
+		"queueTab",
+		"settingsTab",
 		"list",
 		"volume",
 		"pan",

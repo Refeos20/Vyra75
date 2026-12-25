@@ -182,6 +182,7 @@ struct Session {
     duration: f32,
     sink: Option<Sink>,
     stream: Option<OutputStream>,
+    mixer: Option<rodio::mixer::Mixer>,
     library: Option<Library>,
     queue: Queue,
     running: bool,
@@ -286,11 +287,12 @@ impl Session {
         let source = Decoder::try_from(File::open(&path)?)?;
         self.duration = source.total_duration().unwrap_or_default().as_secs_f32();
         let release = 1.0 / (0.08 * source.sample_rate() as f32);
-        if self.stream.is_none() {
-            self.stream = Some(OutputStreamBuilder::open_default_stream()?)
+        if self.mixer.is_none() {
+            let stream = OutputStreamBuilder::open_default_stream()?;
+            self.mixer = Some(stream.mixer().clone());
+            self.stream = Some(stream);
         }
-        let stream = self.stream.as_ref().ok_or("No audio output")?;
-        let sink = Sink::connect_new(stream.mixer());
+        let sink = Sink::connect_new(self.mixer.as_ref().ok_or("No audio output")?);
         sink.pause();
         if self.fading.is_some() {
             sink.set_volume(0.0);
@@ -371,6 +373,63 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn queued_transition_overlaps_silent_decoders() -> Result<()> {
+        let dir = std::env::temp_dir().join(format!(
+            "vyra-fade-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)?
+                .as_nanos()
+        ));
+        let library = Library::open(dir.clone())?;
+        let wav = crate::library::silent_fixture();
+        for id in 1..=3 {
+            std::fs::write(library.audio(id), &wav)?;
+        }
+        let (mixer, mut output) = rodio::mixer::mixer(2, 8000);
+        let mut session = Session {
+            mixer: Some(mixer),
+            crossfade: true,
+            ..Default::default()
+        };
+        let levels = Arc::new(Levels::default());
+        session.apply(Action::Load(library, 1, vec![1, 2]), &levels)?;
+        session.control(Control::Enqueue { id: 3 }, &levels)?;
+        session.apply(Action::Toggle, &levels)?;
+        let mut seen = false;
+        for _ in 0..25 {
+            for _ in 0..640 {
+                let _ = output.next();
+            }
+            session.tick(&levels)?;
+            if let Some((old, _)) = &session.fading {
+                let new = session.sink.as_ref().unwrap();
+                assert!((old.volume() + new.volume() - 1.0).abs() < 0.001);
+                if old.volume() > 0.0 && new.volume() > 0.0 {
+                    assert_eq!(session.queue.current, Some(3));
+                    seen = true;
+                    break;
+                }
+            }
+        }
+        assert!(seen);
+        session.apply(Action::Toggle, &levels)?;
+        assert!(session.fading.as_ref().unwrap().0.is_paused());
+        session.apply(Action::Toggle, &levels)?;
+        for _ in 0..65 {
+            for _ in 0..640 {
+                let _ = output.next();
+            }
+            session.tick(&levels)?;
+        }
+        assert_eq!(session.queue.current, Some(2));
+        assert!(!session.running);
+        drop(session);
+        drop(output);
+        std::fs::remove_dir_all(dir)?;
+        Ok(())
+    }
     #[test]
     fn fade_and_meter() {
         assert_eq!(fade_levels(0.0, 3.0), (1.0, 0.0));

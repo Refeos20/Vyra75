@@ -11,6 +11,30 @@ const toggle = get("switcher");
 const members = get("members");
 const custom = get("customEmpty");
 const tracks = new Map<number, Track>();
+let all: number[] = [];
+export function visibleIds() {
+	return [...(current?.tracks ?? all)];
+}
+export function scope() {
+	return current?.id ?? 0;
+}
+export function unregister(id: number) {
+	tracks.delete(id);
+	all = all.filter((n) => n !== id);
+	for (const p of lists) p.tracks = p.tracks.filter((n) => n !== id);
+	show(current);
+}
+export async function saveOrder(ids: number[]) {
+	const p = current;
+	if (p) {
+		await invoke("save_playlist", { playlist: { ...p, tracks: ids } });
+		p.tracks = ids;
+	} else {
+		await invoke("reorder", { ids });
+		all = ids;
+	}
+	show(current);
+}
 let lists: Playlist[] = [];
 let current: Playlist | undefined;
 let editing: Playlist | undefined;
@@ -21,6 +45,10 @@ function closeMenu() {
 }
 function show(list?: Playlist) {
 	current = list;
+	for (const id of visibleIds()) {
+		const row = get(`row${id}`);
+		if (row) get("list").append(row);
+	}
 	closeMenu();
 	const ids = list ? new Set(list.tracks) : null;
 	let count = 0;
@@ -30,7 +58,7 @@ function show(list?: Playlist) {
 		if (visible) count++;
 	}
 	const empty = document.getElementById("empty");
-	if (empty) empty.hidden = !!list;
+	if (empty) empty.hidden = !!list || tracks.size > 0;
 	custom.hidden = !list || count > 0;
 	get("heading").textContent = list?.name ?? "All songs";
 	get("count").textContent = countText(count);
@@ -61,6 +89,7 @@ export async function restore() {
 }
 export function register(t: Track) {
 	tracks.set(t.id, t);
+	all.push(t.id);
 }
 export async function include(t: Track) {
 	if (current) {
@@ -101,7 +130,9 @@ function edit(p?: Playlist) {
 	const ids = new Set(p?.tracks);
 	members.replaceChildren();
 	if (!tracks.size) members.textContent = "Import audio to add tracks later.";
-	for (const t of tracks.values()) {
+	for (const id of new Set([...(p?.tracks ?? []), ...all])) {
+		const t = tracks.get(id);
+		if (!t) continue;
 		const label = document.createElement("label");
 		const check = document.createElement("input");
 		check.type = "checkbox";

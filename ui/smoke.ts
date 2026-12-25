@@ -9,6 +9,52 @@ export async function inspectControls(expected: number) {
 	const art = new Image();
 	art.src = "galaxy.png";
 	await art.decode();
+	const center = (node: Element) => {
+		const box = node.getBoundingClientRect();
+		return box.left + box.width / 2;
+	};
+	const repeat = find("repeat");
+	requireState(
+		Math.abs(
+			center(repeat) - center(repeat.querySelector("svg") as SVGElement),
+		) < 1,
+		"Repeat alignment",
+	);
+	requireState(
+		visible("visual") && find("wave").childElementCount === 42,
+		"Visualizer",
+	);
+	find("options").click();
+	requireState(
+		visible("effects") &&
+			find("effects").querySelectorAll("input").length === 6,
+		"Effects",
+	);
+	find("options").click();
+	find("settingsTab").click();
+	requireState(
+		visible("direction") && visible("fade") && !visible("visual"),
+		"Playback panel",
+	);
+	find("queueTab").click();
+	requireState(visible("queue"), "Queue panel");
+	if (expected) {
+		const row = document.querySelector<HTMLElement>(".row:not([hidden])");
+		if (!row) throw Error("No visible track");
+		requireState(!!row.querySelector(".grip"), "Reordering handle");
+		row.querySelector<HTMLButtonElement>(".trash")?.click();
+		requireState(visible("deleteDialog"), "Delete confirmation");
+		find("keep").click();
+		row.querySelector<HTMLButtonElement>(".addQueue")?.click();
+		for (let n = 0; n < 100 && find("queueSize").textContent !== "1"; n++)
+			await new Promise((r) => setTimeout(r, 20));
+		requireState(find("queueSize").textContent === "1", "Enqueue");
+		find("clearQueue").click();
+		for (let n = 0; n < 100 && find("queueSize").textContent !== "0"; n++)
+			await new Promise((r) => setTimeout(r, 20));
+		requireState(find("queueSize").textContent === "0", "Clear");
+	}
+	find("visualTab").click();
 	const sky = find("galaxy");
 	requireState(
 		getComputedStyle(find("disc"), "::before").backgroundImage.includes(
@@ -16,7 +62,10 @@ export async function inspectControls(expected: number) {
 		) && sky.querySelectorAll(".star").length > 20,
 		"Missing galaxy",
 	);
-	const moving = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+	const moving =
+		!document.documentElement.matches(
+			".no-motion,.no-showSky,.no-rotate,.no-twinkle",
+		) && !matchMedia("(prefers-reduced-motion: reduce)").matches;
 	if (moving) {
 		const animations = sky.getAnimations({ subtree: true });
 		const initial = Number(animations[0]?.currentTime);
