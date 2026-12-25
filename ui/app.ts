@@ -6,7 +6,7 @@ import { chooseCover, dropCover } from "./crop.js";
 import { grip } from "./drag.js";
 import { displayArt, spinArt } from "./focus.js";
 import { progress } from "./lab.js";
-import { lyricsTrack } from "./lyrics.js";
+import { lyricsPosition, lyricsTrack } from "./lyrics.js";
 import { time } from "./main.js";
 import {
 	type Command,
@@ -448,6 +448,7 @@ function update(status: Status) {
 	const song = status.id ? library.get(status.id) : undefined;
 	tempoTrack(status.id, song?.tags);
 	lyricsTrack(status.id, song?.tags.title);
+	lyricsPosition(status.position);
 	progress(status.position);
 	if (status.mode && status.mode !== repeat) showMode(status.mode);
 	if (status.id && status.id !== selected?.id) {
@@ -539,7 +540,7 @@ function schedulePoll() {
 			if (!busy && !seeking) await transport("status");
 			schedulePoll();
 		},
-		document.hasFocus() ? 320 : 1000,
+		document.hasFocus() ? (get("lyrics").hidden ? 320 : 120) : 1000,
 	);
 }
 document.addEventListener("visibilitychange", schedulePoll);

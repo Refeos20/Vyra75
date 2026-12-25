@@ -1,4 +1,5 @@
-type Block = [string, string];
+import { activeCue, type Block, cueText, parseCue } from "./timing.js";
+
 const get = (id: string) => document.getElementById(id) as HTMLElement;
 const list = get("blocks"),
 	info = get("lyricState"),
@@ -53,7 +54,196 @@ function action(label: string, title: string, fn: () => void) {
 	el.onclick = fn;
 	return el;
 }
+const section = get("lyrics"),
+	reader = get("reader"),
+	sheet = get("verses"),
+	edit = get("lyricEdit") as HTMLButtonElement,
+	expand = get("lyricExpand"),
+	fit = get("lyricFit"),
+	font = get("lyricSize") as HTMLInputElement;
+let editing = false,
+	ready = false,
+	position = 0,
+	active = -1,
+	automatic = true;
+function highlight(force = false) {
+	if (!visible || !ready) return;
+	const next = activeCue(blocks, position);
+	if (!force && next === active) return;
+	active = next;
+	const host = editing ? list : sheet;
+	host.querySelector(".singing")?.classList.remove("singing");
+	const row = host.children[active] as HTMLElement | undefined;
+	row?.classList.add("singing");
+	if (editing) return;
+	const bounds = reader.getBoundingClientRect(),
+		target = row?.getBoundingClientRect();
+	const delta = target
+		? target.top - bounds.top - Math.max(0, (bounds.height - target.height) / 2)
+		: 0;
+	if (!target || target.top < bounds.top || target.bottom > bounds.bottom)
+		reader.scrollTo({
+			top: target ? reader.scrollTop + delta : 0,
+			behavior:
+				force ||
+				document.documentElement.classList.contains("no-motion") ||
+				matchMedia("(prefers-reduced-motion: reduce)").matches
+					? "instant"
+					: "smooth",
+		});
+}
+function layout() {
+	if (!visible || editing || !reader.clientWidth) return;
+	const cols = Math.min(4, Math.max(1, Math.floor(reader.clientWidth / 265)));
+	sheet.style.columnCount = String(automatic && blocks.length > 1 ? cols : 1);
+	let size = font.valueAsNumber;
+	if (automatic) {
+		let lo = 11,
+			hi = 25;
+		while (lo < hi) {
+			const mid = Math.ceil((lo + hi) / 2);
+			sheet.style.fontSize = mid + "px";
+			if (sheet.offsetHeight <= reader.clientHeight) lo = mid;
+			else hi = mid - 1;
+		}
+		size = lo;
+		font.value = String(size);
+	}
+	sheet.style.fontSize = size + "px";
+	fit.setAttribute("aria-pressed", String(automatic));
+	highlight(true);
+}
+new ResizeObserver(layout).observe(reader);
+font.oninput = () => {
+	automatic = false;
+	layout();
+};
+fit.onclick = () => {
+	automatic = true;
+	layout();
+};
+function mode() {
+	edit.textContent = editing ? "Read" : "Edit";
+	edit.disabled = !ready;
+	add.hidden = !editing;
+	list.hidden = !editing;
+	reader.hidden = editing;
+	get("readTools").hidden = editing;
+}
+edit.onclick = () => {
+	editing = !editing;
+	draw();
+};
+function collapse() {
+	if (section.matches(":popover-open")) section.hidePopover();
+	section.removeAttribute("popover");
+	section.style.removeProperty("width");
+	section.style.removeProperty("height");
+	expand.textContent = "Expand";
+}
+expand.onclick = () => {
+	if (section.matches(":popover-open")) collapse();
+	else {
+		section.setAttribute("popover", "manual");
+		section.showPopover();
+		expand.textContent = "Restore";
+	}
+};
+document.addEventListener("keydown", (e) => {
+	if (
+		e.key === "Escape" &&
+		section.matches(":popover-open") &&
+		!document.querySelector("dialog[open]")
+	)
+		collapse();
+});
+export function lyricsPosition(seconds: number) {
+	position = Math.round(seconds * 1000);
+	highlight();
+}
+function renderReader() {
+	sheet.replaceChildren();
+	if (!blocks.length)
+		sheet.textContent = current
+			? "Choose Edit to add lyrics."
+			: "Select a song.";
+	for (const [heading, body] of blocks) {
+		const verse = document.createElement("section");
+		if (heading) {
+			const label = document.createElement("strong");
+			label.textContent = heading;
+			verse.append(label);
+		}
+		verse.append(document.createTextNode(body));
+		sheet.append(verse);
+	}
+	layout();
+}
+function timing(block: Block) {
+	const bar = document.createElement("div"),
+		field = document.createElement("input");
+	bar.className = "cue";
+	field.placeholder = "m:ss.sss";
+	field.value = cueText(block[2]);
+	field.setAttribute("aria-label", "Block start time in minutes and seconds");
+	field.title = "Minutes:seconds or seconds. Clear to remove timing.";
+	field.oninput = () =>
+		field.setCustomValidity(
+			parseCue(field.value) === undefined ? "Use m:ss.sss or seconds" : "",
+		);
+	field.onkeydown = (e) => {
+		if (e.key === "Enter") field.blur();
+	};
+	field.onchange = () => {
+		const value = parseCue(field.value);
+		if (value === undefined) {
+			info.textContent = "Invalid time. Use m:ss.sss or seconds.";
+			field.setCustomValidity("");
+			field.value = cueText(block[2]);
+			return;
+		}
+		block[2] = value;
+		field.value = cueText(value);
+		change();
+		highlight(true);
+	};
+	const stamp = action("Set to now", "Use current song position", async () => {
+		const id = current;
+		try {
+			const state = await invoke<{ id?: number; position: number }>(
+				"transport",
+				{ action: "status" },
+			);
+			if (!id || id !== current || id !== state.id || !blocks.includes(block))
+				return;
+			block[2] = Math.round(state.position * 1000);
+			field.value = cueText(block[2]);
+			field.setCustomValidity("");
+			change();
+			lyricsPosition(state.position);
+			highlight(true);
+		} catch (e) {
+			info.textContent = String(e);
+		}
+	});
+	const clear = action("Clear", "Remove time", () => {
+		field.value = "";
+		field.setCustomValidity("");
+		block[2] = null;
+		change();
+		highlight(true);
+	});
+	bar.append(field, stamp, clear);
+	return bar;
+}
 function draw() {
+	mode();
+	if (!editing) {
+		list.replaceChildren();
+		renderReader();
+		return;
+	}
+	sheet.replaceChildren();
 	list.replaceChildren();
 	add.disabled = !current || blocks.length >= 256;
 	blocks.forEach((block, i) => {
@@ -99,7 +289,7 @@ function draw() {
 			row.classList.add("moving");
 			let to = i;
 			grip.onpointermove = (ev) => {
-				const pane = get("toolPanel"),
+				const pane = list,
 					r = pane.getBoundingClientRect();
 				if (ev.clientY < r.top + 28) pane.scrollTop -= 14;
 				if (ev.clientY > r.bottom - 28) pane.scrollTop += 14;
@@ -137,12 +327,13 @@ function draw() {
 			draw();
 		});
 		bar.append(grip, title, copy, remove);
-		row.append(bar, body);
+		row.append(bar, body, timing(block));
 		list.append(row);
 	});
+	highlight(true);
 }
 add.onclick = () => {
-	blocks.push(["", ""]);
+	blocks.push(["", "", null]);
 	change();
 	draw();
 	list.lastElementChild?.querySelector("textarea")?.focus();
@@ -150,7 +341,10 @@ add.onclick = () => {
 async function load() {
 	const token = ++revision,
 		id = current;
+	ready = false;
+	mode();
 	list.replaceChildren();
+	sheet.replaceChildren();
 	blocks = [];
 	add.disabled = true;
 	get("retryLyrics").hidden = true;
@@ -162,6 +356,7 @@ async function load() {
 			failed.get(id) ??
 			(await invoke<Block[]>("lyrics", { id }));
 		if (token !== revision) return;
+		ready = true;
 		blocks = structuredClone(values);
 		get("retryLyrics").hidden = !failed.has(id);
 		info.textContent = failed.has(id) ? "Unsaved changes" : "Autosave on";
@@ -179,5 +374,6 @@ export function lyricsTrack(id?: number, title?: string) {
 }
 export function lyricsPanel(show: boolean) {
 	visible = show;
+	if (!show) collapse();
 	if (show) void load();
 }

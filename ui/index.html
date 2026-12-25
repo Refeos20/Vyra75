@@ -40,7 +40,10 @@
 <button type="button" id="timegridTab" data-panel="timegrid" aria-label="Timegrid" title="Timegrid · Time and volume" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v16h18M4 16l6-9v9l6-9v9l5-8"/></svg><span>Timegrid</span></button><button id="clipTab" type="button" data-panel="loops" title="Gallery · GIFs and short videos" aria-label="GIFs and short videos" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M10 8l6 4-6 4z"/></svg><span>Gallery</span></button>
 <button type="button" data-panel="lyrics" id="lyricsTab" title="Song lyrics" aria-label="Lyrics" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h10M4 15h7M4 20h4M19 18V10l3 2"/><ellipse cx="16.5" cy="18.5" rx="2.5" ry="2"/></svg><span>Lyrics</span></button></nav>
 <div id="toolPanel">
-<section id="lyrics" hidden><div class="bus"><h2 id="lyricSong">Lyrics</h2><button type="button" id="addBlock" disabled>+ Block</button></div><small id="lyricState"></small><button type="button" hidden id="retryLyrics">Retry save</button><div id="blocks"></div></section>
+<section id="lyrics" hidden>
+<div class="lyricBar"><h2 id="lyricSong">Lyrics</h2><button type="button" id="lyricEdit" disabled>Edit</button><button type="button" id="lyricExpand">Expand</button></div>
+<div class="lyricBar"><div id="readTools" class="lyricBar"><button type="button" id="lyricFit">Fit</button><input id="lyricSize" type="range" min="11" max="32" value="17" aria-label="Lyrics font size"></div><button type="button" id="addBlock" hidden disabled>+ Block</button><small id="lyricState"></small><button type="button" hidden id="retryLyrics">Retry save</button></div>
+<div id="reader"><div id="verses"></div></div><div id="blocks" hidden></div></section>
 <section id="loops" hidden>
 <div class="bus"><h2>Gallery</h2><button type="button" id="pickClip">Choose file</button></div>
 <div class="bus"><select id="savedClips" aria-label="Saved GIFs"><option value="">Saved GIFs…</option></select><button id="deleteClip" type="button" disabled>Delete</button></div>

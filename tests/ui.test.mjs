@@ -44,3 +44,14 @@ test("GIF speed modifies delays without changing the saved file",async()=>{
  assert.equal(retime(source,0.5)[17],20);
  assert.equal(source[17],10);
 });
+import {parseCue,cueText,activeCue} from "../dist/timing.js";
+test("lyric timestamps survive edits, seeking, reordering and untimed blocks",()=>{
+for(const ms of [0,1,59999,60001,3700911])assert.equal(parseCue(cueText(ms)),ms);
+assert.equal(parseCue("1:60"),undefined);
+assert.equal(parseCue("7.5"),7500);
+assert.equal(parseCue(""),null);
+const blocks=[["","",7000],["","",null],["","",1000]];
+assert.equal(activeCue(blocks,0),-1);
+assert.equal(activeCue(blocks,7000),0);
+assert.equal(activeCue(blocks,6999),2);
+})

@@ -358,7 +358,21 @@ export async function inspectControls(expected: number) {
 	);
 	dragTarget("leave");
 	find("lyricsTab").click();
-	requireState(visible("addBlock") && visible("lyricState"), "Lyrics controls");
+	requireState(
+		visible("lyricEdit") && visible("lyricState") && visible("lyricFit"),
+		"Lyrics controls",
+	);
+	find("lyricExpand").click();
+	requireState(
+		find("lyrics").matches(":popover-open") &&
+			find("lyrics").clientWidth > find("toolPanel").clientWidth,
+		"Expanded lyrics",
+	);
+	find("lyricExpand").click();
+	requireState(
+		getComputedStyle(find("bpm")).textAlign === "center",
+		"Centered BPM",
+	);
 	find("clipTab").click();
 	requireState(visible("clipStage") && visible("pickClip"), "Loops panel");
 	requireState(

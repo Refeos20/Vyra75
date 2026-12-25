@@ -1433,7 +1433,7 @@ body.drag #crop canvas {
 #bpm {
 	font: 600 32px system-ui;
 	width: 138px;
-	text-align: right;
+	text-align: center;
 	color: var(--accent);
 	border: 1px solid var(--edge);
 	background: var(--tint);
@@ -2122,4 +2122,120 @@ body.clipDrag #clipTab {
 #pickSound {
 	padding: 6px 9px;
 	font-size: 12px;
+}
+
+#bpm::-webkit-inner-spin-button,
+#bpm::-webkit-outer-spin-button {
+	appearance: none;
+	margin: 0;
+}
+#toolPanel #lyrics:not([hidden]) {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+	height: clamp(195px, calc(100vh - 375px), 850px);
+	color: inherit;
+}
+#toolPanel #lyrics:popover-open {
+	position: fixed;
+	inset: 14px auto auto 14px;
+	margin: 0;
+	width: calc(100vw - 28px);
+	height: calc(100vh - 136px);
+	max-width: calc(100vw - 24px);
+	max-height: calc(100vh - 24px);
+	min-width: min(330px, 90vw);
+	min-height: 220px;
+	resize: both;
+	overflow: hidden;
+	padding: 18px;
+	border: 1px solid var(--edge);
+	border-radius: 18px;
+	background: var(--surface);
+	box-shadow: 0 12px 50px #000b;
+	color: inherit;
+}
+#toolPanel #lyrics .lyricBar {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+#lyricSong {
+	margin: 0;
+	flex: 1;
+}
+#lyricState {
+	font-size: 11px;
+}
+#lyricSize {
+	width: 95px;
+	flex: none;
+}
+#lyricFit[aria-pressed="true"] {
+	color: var(--accent);
+	border-color: var(--accent);
+}
+#blocks,
+#reader {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	overscroll-behavior: contain;
+	scrollbar-gutter: stable;
+}
+#verses {
+	line-height: 1.45;
+	column-gap: 22px;
+	user-select: text;
+	overflow-wrap: anywhere;
+	color: var(--muted);
+}
+#verses section {
+	white-space: pre-wrap;
+	break-inside: avoid;
+	padding: 0.42em 0.65em 0.58em;
+	border-radius: 10px;
+	border-left: 3px solid transparent;
+	transition:
+		background 0.16s,
+		color 0.16s;
+}
+#verses strong {
+	display: block;
+	color: var(--accent);
+	font-size: 0.77em;
+	letter-spacing: 0.04em;
+	margin-bottom: 0.3em;
+}
+#verses .singing,
+#blocks .singing {
+	background: var(--tint);
+	border-left-color: var(--accent);
+	color: white;
+}
+#lyrics #blocks .cue {
+	align-items: center;
+	flex-wrap: wrap;
+	padding-top: 6px;
+	border-top: 1px solid var(--line);
+}
+#lyrics #blocks .cue input {
+	flex: 1;
+	min-width: 80px;
+	font-variant-numeric: tabular-nums;
+	background: #0002;
+	border-radius: 7px;
+}
+#lyrics #blocks .cue input:invalid {
+	color: #ffa5a5;
+}
+#toolPanel #lyrics button {
+	flex: none;
+}
+@media (max-width: 830px) {
+	#toolPanel #lyrics:not([hidden]):not(:popover-open) {
+		height: 185px;
+	}
 }
