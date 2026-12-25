@@ -66,7 +66,10 @@ export async function inspectControls(expected: number) {
 	find("options").click();
 	requireState(
 		visible("effects") &&
-			find("effects").querySelectorAll("input").length === 6,
+			find("effects").querySelectorAll("input").length === 7 &&
+			visible("allVisuals") &&
+			visible("prevSong") &&
+			visible("nextSong"),
 		"Effects",
 	);
 	find("options").click();
@@ -190,6 +193,8 @@ export async function inspectControls(expected: number) {
 		"songForever",
 		"playlistOnce",
 		"playlistForever",
+		"leastPlayed",
+		"favorites",
 		"off",
 	]) {
 		loop.click();
@@ -388,7 +393,7 @@ async function inspectConversion() {
 	// The recorder can capture immediately, before the first timer tick.
 	ctx.fillStyle = "#3010ff";
 	ctx.fillRect(0, 0, 160, 90);
-	const stream = canvas.captureStream(12);
+	const stream = canvas.captureStream(0);
 	const recorder = new MediaRecorder(stream, {
 		mimeType: "video/webm;codecs=vp8",
 	});
@@ -408,6 +413,9 @@ async function inspectConversion() {
 			ctx.fillRect(0, 0, 160, 90);
 			ctx.fillStyle = "white";
 			ctx.fillRect(30 + i * 12, 32, 14, 14);
+			(
+				stream.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack
+			).requestFrame();
 			await new Promise((resolve) => setTimeout(resolve, 95));
 		}
 		recorder.stop();

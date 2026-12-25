@@ -5,6 +5,7 @@
 <header><strong>Vyra<span>75</span></strong>
 <button id="openStats" type="button" aria-label="Listening statistics" title="Listening statistics"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 20V10m7 10V4m7 16v-7"/></svg><span>Stats</span></button><div id="fx"><button id="options" type="button" aria-expanded="false" aria-controls="effects"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m10 3 2 7 7 2-7 2-2 7-2-7-6-2 6-2zM19 2v5m-2.5-2.5h5"/></svg>Visuals</button>
 <div id="effects" hidden>
+<label><input type="checkbox" id="allVisuals">All visuals</label>
 <label><input type="checkbox" id="motion" checked>Animations</label>
 <label><input type="checkbox" id="rotate" checked>Galaxy rotation</label>
 <label><input type="checkbox" id="twinkle" checked>Twinkling stars</label>
@@ -22,7 +23,7 @@
 <footer>
 <div class="line"><label for="volume">Volume</label><input id="volume" type="range" min="0" max="100" value="100"><output id="gain">100%</output><label class="boost"><input id="boost" type="checkbox"> Boost 500%</label></div>
 <div class="line"><label for="pan">Balance</label><div class="pan">L<input id="pan" type="range" min="-100" max="100" value="0">R</div><output id="side">Center</output><button type="button" id="reset">Center</button></div>
-<div class="player"><div id="current" class="song"><div class="cover">?</div><b>No track selected</b></div><button type="button" class="primary" id="play" disabled aria-label="Play">▶</button><button id="repeat" type="button" aria-describedby="loopTip">
+<div class="player"><div id="current" class="song"><div class="cover">?</div><b>No track selected</b></div><button id="prevSong" type="button" class="skip" title="Previous song" aria-label="Previous song" disabled><svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="currentColor"><path d="M3 3h2v14H3zM17 3v14L6 10z"/></svg></button><button type="button" class="primary" id="play" disabled aria-label="Play">▶</button><button id="nextSong" type="button" class="skip" title="Next song" aria-label="Next song" disabled><svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="currentColor"><path d="M15 3h2v14h-2zM3 3v14l11-7z"/></svg></button><button id="repeat" type="button" aria-describedby="loopTip">
 <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 <path d="M3 11V8a3 3 0 0 1 3-3h13l-3-3m3 3-3 3M21 13v3a3 3 0 0 1-3 3H5l3 3m-3-3 3-3"/>
 <path class="single" d="M13 14V9l3 1M13 14a1.6 1.3 0 1 1-3.2 0 1.6 1.3 0 1 1 3.2 0"/>

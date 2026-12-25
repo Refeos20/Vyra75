@@ -344,7 +344,7 @@ impl Session {
             && self.queue.next(false).is_some();
         if ended || overlap {
             self.running = false;
-            if let Some(id) = self.queue.advance(false) {
+            if let Some(id) = self.advance(false)? {
                 if overlap {
                     self.tail = self.listen.take();
                     self.fading = self.sink.take().map(|old| (old, remaining));
@@ -359,6 +359,18 @@ impl Session {
         Ok(())
     }
 
+    fn advance(&mut self, skip: bool) -> Result<Option<i64>> {
+        if self.queue.ranked() {
+            let db = self.library.as_ref().ok_or("Missing library")?.db()?;
+            let mut stmt = db.prepare("SELECT track,n FROM listens")?;
+            let counts = stmt
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+                .collect::<rusqlite::Result<_>>()?;
+            Ok(self.queue.advance_ranked(&counts))
+        } else {
+            Ok(self.queue.advance(skip))
+        }
+    }
     fn control(&mut self, cmd: Control, levels: &Arc<Levels>) -> Result<()> {
         match cmd {
             Control::Beat {
@@ -392,8 +404,14 @@ impl Session {
                 self.queue.pending.remove(index);
             }
             Control::Clear => self.queue.pending.clear(),
+            Control::Previous => {
+                if let Some(id) = self.queue.previous() {
+                    self.finish_fade();
+                    self.load(id, levels, true)?;
+                }
+            }
             Control::Next => {
-                if let Some(id) = self.queue.advance(true) {
+                if let Some(id) = self.advance(true)? {
                     self.finish_fade();
                     self.load(id, levels, true)?;
                 }

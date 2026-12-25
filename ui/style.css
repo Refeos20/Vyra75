@@ -493,6 +493,23 @@ output {
 	gap: 4px;
 	justify-content: center;
 }
+.player .skip {
+	padding: 0;
+	width: 29px;
+	height: 34px;
+	background: transparent;
+	border-color: transparent;
+	flex: none;
+}
+.player .skip:hover {
+	background: var(--raised);
+	color: var(--accent);
+}
+#seek {
+	flex: 1 1 80px;
+	width: 0;
+}
+
 .player {
 	border-top: 1px solid var(--line);
 	margin-top: 11px;
@@ -500,7 +517,8 @@ output {
 	gap: 10px;
 }
 #current {
-	flex: 0 1 31%;
+	min-width: 0;
+	flex: 0 1 27%;
 	gap: 9px;
 }
 #current b {
@@ -1966,7 +1984,7 @@ body.clipDrag #clipTab {
 	padding: 0;
 	overflow: hidden;
 	border: 0;
-	width: min(100%, calc((100vh - 286px) * var(--media-ratio, 1)));
+	width: min(100%, calc((100vh - 330px) * var(--media-ratio, 1)));
 	justify-self: center;
 	align-self: start;
 	background: none;

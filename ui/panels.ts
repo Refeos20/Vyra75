@@ -19,6 +19,14 @@ for (const key of controls) {
 		applyEffects();
 	};
 }
+input("allVisuals").onchange = () => {
+	for (const k of controls) {
+		input(k).checked = active("allVisuals");
+		localStorage.setItem(k, String(active(k)));
+	}
+	applyEffects();
+	input("motion").dispatchEvent(new Event("change"));
+};
 const options = get("options");
 function effects(open: boolean) {
 	get("effects").hidden = !open;
@@ -32,6 +40,9 @@ document.addEventListener("keydown", (e) => {
 	if (e.key === "Escape") effects(false);
 });
 function applyEffects() {
+	input("allVisuals").checked = controls.every(active);
+	input("allVisuals").indeterminate =
+		!controls.every(active) && controls.some(active);
 	for (const key of controls) root.classList.toggle(`no-${key}`, !active(key));
 	for (const key of ["rotate", "twinkle"])
 		input(key).disabled =
@@ -228,7 +239,7 @@ async function sample() {
 	}
 }
 function refreshMeter() {
-	const on = active("levels") && active("motion") && !reduce.matches;
+	const on = active("levels");
 	const run =
 		on &&
 		playing &&

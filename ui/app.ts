@@ -378,6 +378,8 @@ const modes = {
 	songForever: ["Repeat song forever", "∞"],
 	playlistOnce: ["Repeat playlist once", "1×"],
 	playlistForever: ["Repeat playlist forever", "∞"],
+	leastPlayed: ["Shuffle least played · bottom third", "↓"],
+	favorites: ["Shuffle favorites · top third", "♥"],
 } as const;
 type Mode = keyof typeof modes;
 const order = Object.keys(modes) as Mode[];
@@ -414,7 +416,12 @@ function highlight(t: Track) {
 	seek.disabled = !t.duration;
 	get("total").textContent = t.duration ? time(t.duration) : "—";
 }
+get("prevSong").onclick = () => control({ kind: "previous" });
+get("nextSong").onclick = () => control({ kind: "next" });
 function update(status: Status) {
+	get<HTMLButtonElement>("prevSong").disabled = !status.id;
+	get<HTMLButtonElement>("nextSong").disabled =
+		!status.id && !status.pending?.length;
 	tempoTrack(status.id);
 	progress(status.position);
 	if (status.mode && status.mode !== repeat) showMode(status.mode);
@@ -431,7 +438,7 @@ function update(status: Status) {
 	schedulePoll();
 	if (status.pending) {
 		syncPanel(playing, status.pending);
-		play.disabled = !selected && !status.pending.length;
+		play.disabled = !selected && !status.pending?.length;
 		pendingCount = status.pending.length;
 	}
 	if (play.textContent !== (playing ? "Ⅱ" : "▶"))

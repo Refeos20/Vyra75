@@ -10,6 +10,8 @@ pub enum Repeat {
     SongForever,
     PlaylistOnce,
     PlaylistForever,
+    LeastPlayed,
+    Favorites,
 }
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -50,6 +52,7 @@ pub enum Control {
     },
     Clear,
     Next,
+    Previous,
     Forget {
         id: i64,
     },
@@ -68,9 +71,11 @@ pub struct Queue {
     anchor: Option<i64>,
     wrapped: bool,
     bag: Vec<i64>,
+    history: VecDeque<(i64, Option<i64>)>,
 }
 impl Queue {
     pub fn select(&mut self, id: i64, tracks: Vec<i64>) {
+        self.history.clear();
         self.current = Some(id);
         self.anchor = Some(id);
         self.tracks = if tracks.contains(&id) {
@@ -112,6 +117,7 @@ impl Queue {
         }
     }
     pub fn forget(&mut self, id: i64) {
+        self.history.retain(|(old, a)| *old != id && *a != Some(id));
         self.bag.retain(|v| *v != id);
         self.pending.retain(|v| *v != id);
         if self.anchor == Some(id) {
@@ -160,8 +166,11 @@ impl Queue {
         if !skip && !repeat && self.direction == Direction::Stop {
             return None;
         }
+        if matches!(self.mode, LeastPlayed | Favorites) {
+            return self.tracks.first().copied();
+        }
         self.neighbor().or_else(|| {
-            if !repeat || (self.mode == PlaylistOnce && self.wrapped) {
+            if !skip && (!repeat || (self.mode == PlaylistOnce && self.wrapped)) {
                 None
             } else if self.direction == Direction::Up {
                 self.tracks.last().copied()
@@ -169,6 +178,73 @@ impl Queue {
                 self.tracks.first().copied()
             }
         })
+    }
+    fn remember(&mut self) {
+        if let Some(current) = self.current {
+            if self.history.len() >= 256 {
+                self.history.pop_front();
+            }
+            self.history.push_back((current, self.anchor));
+        }
+    }
+    pub fn previous(&mut self) -> Option<i64> {
+        let (id, anchor) = if let Some(last) = self.history.pop_back() {
+            last
+        } else {
+            let n = self.tracks.len();
+            let i = self.tracks.iter().position(|v| Some(*v) == self.anchor)?;
+            let id = self.tracks[(i + if self.direction == Direction::Up {
+                1
+            } else {
+                n - 1
+            }) % n];
+            (id, Some(id))
+        };
+        self.current = Some(id);
+        self.anchor = anchor;
+        if matches!(self.mode, Repeat::SongOnce | Repeat::SongForever) {
+            self.mode = Repeat::Off
+        }
+        self.shuffle();
+        Some(id)
+    }
+    pub fn ranked(&self) -> bool {
+        matches!(self.mode, Repeat::LeastPlayed | Repeat::Favorites) && self.pending.is_empty()
+    }
+    pub fn advance_ranked(&mut self, counts: &std::collections::HashMap<i64, i64>) -> Option<i64> {
+        use std::hash::BuildHasher;
+        let mut candidates: Vec<_> = self
+            .tracks
+            .iter()
+            .copied()
+            .filter(|id| Some(*id) != self.current || self.tracks.len() == 1)
+            .collect();
+        let score = |id: &i64| counts.get(id).copied().unwrap_or_default();
+        candidates.sort_unstable_by_key(|id| {
+            if self.mode == Repeat::Favorites {
+                -score(id)
+            } else {
+                score(id)
+            }
+        });
+        let cutoff = score(candidates.get(candidates.len().div_ceil(3).checked_sub(1)?)?);
+        let n = candidates
+            .iter()
+            .take_while(|id| {
+                if self.mode == Repeat::Favorites {
+                    score(id) >= cutoff
+                } else {
+                    score(id) <= cutoff
+                }
+            })
+            .count();
+        let id = candidates
+            [std::collections::hash_map::RandomState::new().hash_one(self.current) as usize % n];
+        self.remember();
+        self.current = Some(id);
+        self.anchor = Some(id);
+        self.shuffle();
+        Some(id)
     }
     pub fn advance(&mut self, skip: bool) -> Option<i64> {
         use Repeat::*;
@@ -181,6 +257,9 @@ impl Queue {
         }
         if skip && matches!(self.mode, SongOnce | SongForever) {
             self.mode = Off
+        }
+        if next.is_some() && next != self.current {
+            self.remember();
         }
         if self.pending.pop_front().is_none() {
             if next.is_none() {
@@ -210,6 +289,22 @@ impl Queue {
 #[cfg(test)]
 mod tests {
     use super::{Direction, Queue, Repeat::*};
+    #[test]
+    fn ranked_play_and_history() {
+        let mut q = Queue::default();
+        q.select(2, vec![1, 2, 3, 4]);
+        let counts = [(2, 3), (3, 7), (4, 5)].into_iter().collect();
+        q.set(LeastPlayed);
+        assert_eq!(q.advance_ranked(&counts), Some(1));
+        q.set(Favorites);
+        assert_eq!(q.advance_ranked(&counts), Some(3));
+        assert_eq!(q.previous(), Some(1));
+        assert_eq!(q.previous(), Some(2));
+        q.set(Off);
+        assert_eq!(q.previous(), Some(1));
+        assert_eq!(q.previous(), Some(4));
+        assert_eq!(q.advance(true), Some(1));
+    }
     #[test]
     fn explicit_queue_resumes_in_both_directions() {
         let mut q = Queue::default();
