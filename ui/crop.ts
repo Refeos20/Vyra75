@@ -109,7 +109,12 @@ async function loadImage(source: Promise<Blob>) {
 get("cancel").onclick = () => dialog.close("");
 get("skip").onclick = () => dialog.close("skip");
 use.onclick = () => dialog.close("use");
-export function chooseCover(name: string, editing = false, aspect = 1) {
+export function chooseCover(
+	name: string,
+	editing = false,
+	aspect = 1,
+	embedded?: ArrayBuffer,
+) {
 	canvas.width = aspect === 1 ? 512 : 1080;
 	canvas.height = canvas.width / aspect;
 	dialog.classList.toggle("wide", aspect !== 1);
@@ -136,5 +141,7 @@ export function chooseCover(name: string, editing = false, aspect = 1) {
 			} else resolve(dialog.returnValue === "skip" ? null : undefined);
 		};
 		dialog.showModal();
+		if (embedded?.byteLength)
+			void loadImage(Promise.resolve(new Blob([embedded])));
 	});
 }

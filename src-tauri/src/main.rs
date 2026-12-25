@@ -10,6 +10,7 @@ mod dsp;
 mod key;
 mod library;
 mod lyrics;
+mod metadata;
 mod pitch;
 mod playlists;
 mod queue;
@@ -53,11 +54,15 @@ async fn import(
     library: State<'_, Library>,
     path: std::path::PathBuf,
     cover: Option<Vec<u8>>,
+    banner: Option<Vec<u8>>,
+    read_tags: bool,
 ) -> Result<Track, String> {
     let lib = Library(library.0.clone());
-    tauri::async_runtime::spawn_blocking(move || lib.import(&path, cover).map_err(message))
-        .await
-        .map_err(message)?
+    tauri::async_runtime::spawn_blocking(move || {
+        lib.import(&path, cover, banner, read_tags).map_err(message)
+    })
+    .await
+    .map_err(message)?
 }
 
 #[tauri::command]
@@ -221,6 +226,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             custom::click_sound,
+            metadata::embedded_art,
             lyrics::lyrics,
             lyrics::save_lyrics,
             lyrics::save_bpm,

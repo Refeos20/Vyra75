@@ -357,6 +357,11 @@ export async function inspectControls(expected: number) {
 		"Audio target",
 	);
 	dragTarget("leave");
+	find("importTab").click();
+	requireState(
+		visible("pickLocal") && visible("readTags") && visible("readArt"),
+		"Local import controls",
+	);
 	find("lyricsTab").click();
 	requireState(
 		visible("lyricEdit") && visible("lyricState") && visible("lyricFit"),

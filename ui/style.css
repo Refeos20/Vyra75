@@ -2156,7 +2156,7 @@ body.clipDrag #clipTab {
 	box-shadow: 0 12px 50px #000b;
 	color: inherit;
 }
-#toolPanel #lyrics .lyricBar {
+#toolPanel #lyrics .lyricBar:not([hidden]) {
 	display: flex;
 	align-items: center;
 	gap: 6px;
@@ -2238,4 +2238,25 @@ body.clipDrag #clipTab {
 	#toolPanel #lyrics:not([hidden]):not(:popover-open) {
 		height: 185px;
 	}
+}
+
+#toolPanel #localImport:not([hidden]) {
+	display: grid;
+	gap: 12px;
+}
+#toolPanel #localImport p,
+#importResult {
+	color: var(--muted);
+	line-height: 1.55;
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+#toolPanel #localImport label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 13px;
+}
+#toolPanel #localImport input {
+	flex: none;
 }

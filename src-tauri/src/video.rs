@@ -109,7 +109,7 @@ mod tests {
         }
         let orig = fs::read(&src)?;
         let lib = crate::library::Library::open(dir.clone())?;
-        let t = lib.import(&src, None)?;
+        let t = lib.import(&src, None, None, true)?;
         assert_eq!(fs::read(&src)?, orig);
         assert!(fs::read(lib.audio(t.id))?.starts_with(b"RIFF"));
         assert!((0.8..1.3).contains(&t.duration));

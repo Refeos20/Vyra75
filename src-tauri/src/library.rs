@@ -10,7 +10,7 @@ use std::{
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 pub struct Library(pub PathBuf);
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Default, Serialize, Deserialize, Debug)]
 pub struct Tags {
     pub title: String,
     pub artist: String,
@@ -177,7 +177,14 @@ impl Library {
         Ok(())
     }
 
-    pub fn import(&self, path: &Path, cover: Option<Vec<u8>>) -> Result<Track> {
+    pub fn import(
+        &self,
+        path: &Path,
+        cover: Option<Vec<u8>>,
+        banner: Option<Vec<u8>>,
+        read_tags: bool,
+    ) -> Result<Track> {
+        Self::validate_cover(&banner)?;
         Self::validate_cover(&cover)?;
         if !path.is_file() {
             return Err("Select an audio file".into());
@@ -192,16 +199,33 @@ impl Library {
         };
         #[cfg(not(windows))]
         let mut input = File::open(path)?;
-        let title = path
-            .file_stem()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .to_string();
+        let mut tags = if read_tags {
+            crate::metadata::inspect(path, false)
+                .unwrap_or_default()
+                .tags
+        } else {
+            Tags::default()
+        };
+        if tags.title.is_empty() {
+            tags.title = path
+                .file_stem()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .to_string();
+        }
         let mut db = self.db()?;
         let tx = db.transaction()?;
         tx.execute(
-            "INSERT INTO tracks(title,cover) VALUES(?,?)",
-            params![title, cover],
+            "INSERT INTO tracks(title,artist,genre,year,bpm,cover,banner) VALUES(?,?,?,?,?,?,?)",
+            params![
+                tags.title,
+                tags.artist,
+                tags.genre,
+                tags.year,
+                tags.bpm,
+                cover,
+                banner
+            ],
         )?;
         let mut id = tx.last_insert_rowid();
         // Skip orphaned copies left by a previous interrupted import.
@@ -234,17 +258,11 @@ impl Library {
             tx.commit()?;
             Ok(Track {
                 id,
-                tags: Tags {
-                    title,
-                    artist: String::new(),
-                    year: String::new(),
-                    genre: String::new(),
-                    bpm: None,
-                },
+                tags,
                 duration,
                 cover: cover.is_some(),
                 mix: None,
-                banner: false,
+                banner: banner.is_some(),
             })
         })();
         if result.is_err() {
@@ -279,14 +297,16 @@ mod tests {
         let lib = Library::open(root.join("library"))?;
         let source = root.join("sample.wav");
         fs::write(&source, b"broken")?;
-        assert!(lib.import(&source, None).is_err());
+        assert!(lib.import(&source, None, None, true).is_err());
         assert_eq!(fs::read(&source)?, b"broken");
         assert!(lib.list()?.is_empty());
         assert!(!lib.audio(1).exists());
         let wav = silent_fixture();
         fs::write(&source, &wav)?;
         let art = vec![255, 216, 255, 217];
-        let id = lib.import(&source, Some(art.clone()))?.id;
+        let id = lib
+            .import(&source, Some(art.clone()), Some(art.clone()), true)?
+            .id;
         assert_eq!(fs::read(&source)?, wav);
         fs::remove_file(&source)?;
         lib.edit(
@@ -347,7 +367,7 @@ mod tests {
         assert_eq!(decoder.next(), Some(0.0));
         drop(decoder);
         fs::write(&source, &wav)?;
-        let other = reopened.import(&source, None)?.id;
+        let other = reopened.import(&source, None, None, true)?.id;
         reopened.reorder(vec![other, id])?;
         assert_eq!(Library::open(reopened.0.clone())?.list()?[0].id, other);
         reopened.delete(other)?;

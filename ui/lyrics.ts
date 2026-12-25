@@ -102,14 +102,14 @@ function layout() {
 			hi = 25;
 		while (lo < hi) {
 			const mid = Math.ceil((lo + hi) / 2);
-			sheet.style.fontSize = mid + "px";
+			sheet.style.fontSize = `${mid}px`;
 			if (sheet.offsetHeight <= reader.clientHeight) lo = mid;
 			else hi = mid - 1;
 		}
 		size = lo;
 		font.value = String(size);
 	}
-	sheet.style.fontSize = size + "px";
+	sheet.style.fontSize = `${size}px`;
 	fit.setAttribute("aria-pressed", String(automatic));
 	highlight(true);
 }

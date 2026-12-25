@@ -594,6 +594,43 @@ get("reset").onclick = () => {
 	pan.value = "0";
 	mix();
 };
+const prefs = ["readTags", "readArt", "makeBanner", "scanMissing"];
+for (const key of prefs) {
+	const saved = localStorage.getItem(key);
+	if (saved !== null) input(key).checked = saved === "true";
+	input(key).onchange = () =>
+		localStorage.setItem(key, String(input(key).checked));
+}
+async function bannerFrom(cover: number[]) {
+	const image = await createImageBitmap(
+		new Blob([new Uint8Array(cover)], { type: "image/jpeg" }),
+	);
+	try {
+		const canvas = document.createElement("canvas");
+		canvas.width = 1080;
+		canvas.height = 120;
+		const ctx = canvas.getContext("2d");
+		if (!ctx) return null;
+
+		ctx.drawImage(
+			image,
+			0,
+			(image.height - image.width / 9) / 2,
+			image.width,
+			image.width / 9,
+			0,
+			0,
+			1080,
+			120,
+		);
+		return Array.from(
+			atob(canvas.toDataURL("image/jpeg", 0.88).split(",")[1]),
+			(c) => c.charCodeAt(0),
+		);
+	} finally {
+		image.close();
+	}
+}
 let importing = false;
 async function batch(paths: string[]) {
 	if (importing || document.querySelector("dialog[open]") || !paths.length)
@@ -603,7 +640,12 @@ async function batch(paths: string[]) {
 	try {
 		for (const path of paths) {
 			const name = path.split(/[\\/]/).pop() || path;
-			const cover = await chooseCover(name);
+			const art = input("readArt").checked
+				? await invoke<ArrayBuffer>("embedded_art", { path }).catch(
+						() => undefined,
+					)
+				: undefined;
+			const cover = await chooseCover(name, false, 1, art);
 			if (cover === undefined) break;
 			note(
 				/\.(mp4|mov|m4v|webm|mkv|avi|wmv|mpg|mpeg)$/i.test(name)
@@ -611,7 +653,30 @@ async function batch(paths: string[]) {
 					: `Importing ${name}…`,
 			);
 			try {
-				const t = await invoke<Track>("import", { path, cover });
+				const banner =
+					cover && input("makeBanner").checked ? await bannerFrom(cover) : null;
+				const t = await invoke<Track>("import", {
+					path,
+					cover,
+					banner,
+					readTags: input("readTags").checked,
+				});
+				if (input("scanMissing").checked && !t.tags.bpm) {
+					try {
+						const [beat] = await invoke<
+							[[number, number] | null, string | null]
+						>("analyze_bpm", { id: t.id, alternate: false });
+						if (beat) {
+							const bpm = Math.round(beat[0] * 10) / 10;
+							await invoke("save_bpm", { id: t.id, bpm });
+							t.tags.bpm = bpm;
+						}
+					} catch {
+						errors.push(`${name} — imported without a BPM estimate`);
+					}
+				}
+				get("importResult").textContent =
+					`Imported ${t.tags.title}${t.tags.artist ? " · " + t.tags.artist : ""}${t.tags.bpm ? " · " + t.tags.bpm + " BPM" : ""}`;
 				add(t);
 				await include(t);
 			} catch (err) {
@@ -627,7 +692,10 @@ async function pick() {
 	if (!importing) await batch(await invoke<string[]>("pick"));
 }
 async function init() {
-	get("add").onclick = get("browse").onclick = () => pick().catch(note);
+	get("pickLocal").onclick =
+		get("add").onclick =
+		get("browse").onclick =
+			() => pick().catch(note);
 	for (const t of await invoke<Track[]>("list")) add(t);
 	await restore();
 	studio(library);
