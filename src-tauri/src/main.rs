@@ -80,9 +80,13 @@ async fn transport(
 }
 
 #[tauri::command]
+fn smoke_mode() -> bool {
+    cfg!(debug_assertions) && std::env::args_os().any(|arg| arg == "--smoke-test")
+}
+#[tauri::command]
 fn rendered(app: tauri::AppHandle, detail: String) {
     eprintln!("Vyra75 painted: {detail}");
-    if cfg!(debug_assertions) && std::env::args_os().any(|arg| arg == "--smoke-test") {
+    if smoke_mode() {
         app.exit(0);
     }
 }
@@ -126,6 +130,7 @@ fn main() {
             mix,
             transport,
             rendered,
+            smoke_mode,
             playlists::playlists,
             playlists::save_playlist,
             playlists::delete_playlist,

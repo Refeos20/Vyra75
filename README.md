@@ -43,3 +43,11 @@ if (!$p.WaitForExit(90000)) { throw "No render acknowledgement within 90 seconds
 if ($p.ExitCode -ne 0 -or !(Select-String -Quiet -Path paint.log -Pattern 'Vyra75 painted:')) { throw "Render check failed. Inspect paint.log." }
 Get-Content paint.log
 ```
+
+## Playlists and appearance
+
+Use **All songs** to open the playlist switcher. It always includes every import. **New playlist** opens the color, name and track editor. Select a custom playlist and use the pencil button to update it. Changing membership or deleting a playlist leaves the library and audio intact. Imports into a custom playlist also appear in All songs.
+
+During import, drop one JPEG, PNG or WebP into the cover editor, then zoom and drag to adjust the crop. You can still use the image picker or skip the cover.
+
+Open **Theme** in the top bar and drag the spectrum to change the accent and galaxy hue. The reset arrow restores purple. The hue is saved locally in WebView2. Playlist colors are stored independently in SQLite.

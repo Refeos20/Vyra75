@@ -1,0 +1,166 @@
+type Playlist = { id: number; name: string; color: string; tracks: number[] };
+type Track = { id: number; tags: { title: string; artist: string } };
+const get = <T extends HTMLElement = HTMLElement>(id: string) =>
+	document.getElementById(id) as T;
+const invoke = window.__TAURI__.core.invoke;
+const dialog = get<HTMLDialogElement>("playlistEditor");
+const title = get<HTMLInputElement>("playlistName");
+const color = get<HTMLInputElement>("playlistColor");
+const menu = get("choices");
+const toggle = get("switcher");
+const members = get("members");
+const custom = get("customEmpty");
+const tracks = new Map<number, Track>();
+let lists: Playlist[] = [];
+let current: Playlist | undefined;
+let editing: Playlist | undefined;
+const countText = (n: number) => `${n} ${n === 1 ? "track" : "tracks"}`;
+function closeMenu() {
+	menu.hidden = true;
+	toggle.setAttribute("aria-expanded", "false");
+}
+function show(list?: Playlist) {
+	current = list;
+	closeMenu();
+	const ids = list ? new Set(list.tracks) : null;
+	let count = 0;
+	for (const id of tracks.keys()) {
+		const visible = !ids || ids.has(id);
+		get(`row${id}`).hidden = !visible;
+		if (visible) count++;
+	}
+	const empty = document.getElementById("empty");
+	if (empty) empty.hidden = !!list;
+	custom.hidden = !list || count > 0;
+	get("heading").textContent = list?.name ?? "All songs";
+	get("count").textContent = countText(count);
+	get("manage").hidden = !list;
+	get("panel").style.setProperty("--playlist", list?.color ?? "var(--accent)");
+	menu.replaceChildren();
+	for (const item of [undefined, ...lists]) {
+		const option = document.createElement("button");
+		option.type = "button";
+		option.setAttribute("aria-pressed", String(list === item));
+		const dot = document.createElement("i");
+		dot.style.backgroundColor = item?.color ?? "var(--accent)";
+		const label = document.createElement("b");
+		label.textContent = item?.name ?? "All songs";
+		const count = document.createElement("small");
+		count.textContent = String(item?.tracks.length ?? tracks.size);
+		option.append(dot, label, count);
+		option.onclick = () => {
+			show(item);
+			toggle.focus();
+		};
+		menu.append(option);
+	}
+}
+export async function restore() {
+	lists = await invoke<Playlist[]>("playlists");
+	show();
+}
+export function register(t: Track) {
+	tracks.set(t.id, t);
+}
+export async function include(t: Track) {
+	if (current) {
+		const updated = { ...current, tracks: [...current.tracks, t.id] };
+		try {
+			await invoke("save_playlist", { playlist: updated });
+			current.tracks = updated.tracks;
+		} catch (e) {
+			show(current);
+			throw Error(`Imported to All songs only. ${e}`);
+		}
+	}
+	show(current);
+}
+toggle.onclick = () => {
+	menu.hidden = !menu.hidden;
+	toggle.setAttribute("aria-expanded", String(!menu.hidden));
+	if (!menu.hidden) menu.querySelector("button")?.focus();
+};
+document.addEventListener("click", (e) => {
+	if (!get("selector").contains(e.target as Node)) closeMenu();
+});
+menu.onkeydown = (e) => {
+	if (e.key === "Escape") {
+		closeMenu();
+		toggle.focus();
+	}
+};
+function edit(p?: Playlist) {
+	editing = p;
+	get("playlistTitle").textContent = p ? "Edit playlist" : "New playlist";
+	get("savePlaylist").textContent = p ? "Save changes" : "Create playlist";
+	get("removePlaylist").hidden = !p;
+	get("removePlaylist").textContent = "Delete";
+	get("playlistError").textContent = "";
+	title.value = p?.name ?? "";
+	color.value = p?.color ?? "#b493ff";
+	const ids = new Set(p?.tracks);
+	members.replaceChildren();
+	if (!tracks.size) members.textContent = "Import audio to add tracks later.";
+	for (const t of tracks.values()) {
+		const label = document.createElement("label");
+		const check = document.createElement("input");
+		check.type = "checkbox";
+		check.value = String(t.id);
+		check.checked = ids.has(t.id);
+		const text = document.createElement("b");
+		text.textContent = [t.tags.title, t.tags.artist]
+			.filter(Boolean)
+			.join(" · ");
+		label.append(check, text);
+		members.append(label);
+	}
+	dialog.showModal();
+	title.focus();
+}
+get("create").onclick = () => edit();
+get("manage").onclick = get("chooseTracks").onclick = () => edit(current);
+get("cancelPlaylist").onclick = () => dialog.close();
+get<HTMLFormElement>("playlistForm").onsubmit = async (e) => {
+	e.preventDefault();
+	const playlist = {
+		id: editing?.id ?? null,
+		name: title.value.trim(),
+		color: color.value,
+		tracks: Array.from(
+			members.querySelectorAll<HTMLInputElement>("input:checked"),
+			(el) => Number(el.value),
+		),
+	};
+	const button = get<HTMLButtonElement>("savePlaylist");
+	button.disabled = true;
+	try {
+		const id = await invoke<number>("save_playlist", { playlist });
+		const updated = { ...playlist, id };
+		lists = editing
+			? lists.map((p) => (p.id === id ? updated : p))
+			: [...lists, updated];
+		show(updated);
+		dialog.close();
+	} catch (err) {
+		get("playlistError").textContent = String(err);
+	} finally {
+		button.disabled = false;
+	}
+};
+get("removePlaylist").onclick = async () => {
+	if (!editing) return;
+	if (get("removePlaylist").textContent === "Delete") {
+		get("removePlaylist").textContent = "Confirm delete";
+		get("playlistError").textContent =
+			"Delete this playlist? Its tracks will stay in All songs.";
+		return;
+	}
+	try {
+		await invoke("delete_playlist", { id: editing.id });
+		lists = lists.filter((p) => p.id !== editing?.id);
+		show();
+		dialog.close();
+	} catch (err) {
+		get("playlistError").textContent = String(err);
+	}
+};

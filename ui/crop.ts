@@ -13,7 +13,7 @@ let bitmap: ImageBitmap | undefined,
 	y = 0,
 	request = 0;
 function draw() {
-	ctx.fillStyle = "#343836";
+	ctx.fillStyle = "#231f36";
 	ctx.fillRect(0, 0, 512, 512);
 	if (!bitmap) {
 		ctx.fillStyle = "#bbb";
@@ -52,11 +52,27 @@ zoom.oninput = () => {
 	draw();
 };
 get("image").onclick = () => file.click();
-file.onchange = async () => {
-	const choice = file.files?.[0];
-	if (!choice) return;
+file.onchange = () => {
+	const image = file.files?.[0];
+	if (image) loadImage(Promise.resolve(image));
+	file.value = "";
+};
+export function dropCover(paths: string[]) {
+	if (paths.length !== 1) {
+		get("problem").textContent = "Drop one image at a time";
+		return;
+	}
+	loadImage(
+		window.__TAURI__.core
+			.invoke<ArrayBuffer>("dropped_cover", { path: paths[0] })
+			.then((bytes) => new Blob([bytes])),
+	);
+}
+async function loadImage(source: Promise<Blob>) {
 	const token = ++request;
 	try {
+		const choice = await source;
+		if (token !== request) return;
 		if (choice.size > 20 * 1024 * 1024)
 			throw Error("Choose an image under 20 MB");
 		const next = await createImageBitmap(choice);
@@ -78,7 +94,7 @@ file.onchange = async () => {
 	} catch (e) {
 		if (token === request) get("problem").textContent = String(e);
 	}
-};
+}
 get("cancel").onclick = () => dialog.close("");
 get("skip").onclick = () => dialog.close("skip");
 use.onclick = () => dialog.close("use");

@@ -1,5 +1,7 @@
-import { chooseCover } from "./crop.js";
+import "./theme.js";
+import { chooseCover, dropCover } from "./crop.js";
 import { time } from "./main.js";
+import { include, register, restore } from "./playlists.js";
 
 type Tags = { title: string; artist: string; genre: string; year: string };
 type Track = { id: number; tags: Tags; duration: number; cover: boolean };
@@ -97,6 +99,7 @@ function render(t: Track) {
 	if (t === selected) song(get("current"), t);
 }
 function add(t: Track) {
+	register(t);
 	get("empty")?.remove();
 	const row = el("div", "row"),
 		button = el("button", "song"),
@@ -229,7 +232,8 @@ get("reset").onclick = () => {
 };
 let importing = false;
 async function batch(paths: string[]) {
-	if (importing || editor.open || !paths.length) return;
+	if (importing || document.querySelector("dialog[open]") || !paths.length)
+		return;
 	importing = true;
 	const errors: string[] = [];
 	try {
@@ -239,7 +243,9 @@ async function batch(paths: string[]) {
 			if (cover === undefined) break;
 			note(`Importing ${name}…`);
 			try {
-				add(await invoke<Track>("import", { path, cover }));
+				const t = await invoke<Track>("import", { path, cover });
+				add(t);
+				await include(t);
 			} catch (err) {
 				errors.push(`${name} — ${err}`);
 			}
@@ -255,16 +261,29 @@ async function pick() {
 async function init() {
 	get("add").onclick = get("browse").onclick = () => pick().catch(note);
 	for (const t of await invoke<Track[]>("list")) add(t);
+	await restore();
 	await webview.getCurrentWebview().onDragDropEvent(({ payload }) => {
 		document.body.classList.toggle(
 			"drag",
 			["enter", "over"].includes(payload.type),
 		);
-		if (payload.type === "drop") batch(payload.paths).catch(note);
+		if (payload.type === "drop") {
+			if (get<HTMLDialogElement>("crop").open) dropCover(payload.paths);
+			else batch(payload.paths).catch(note);
+		}
 	});
 }
 async function checkRender() {
-	const required = ["add", "list", "volume", "pan", "play"];
+	const required = [
+		"add",
+		"switcher",
+		"create",
+		"theme",
+		"list",
+		"volume",
+		"pan",
+		"play",
+	];
 	const controls = required.map((id) => {
 		const element = get(id);
 		const box = element.getBoundingClientRect();
@@ -284,11 +303,15 @@ async function checkRender() {
 	});
 	const background = getComputedStyle(document.documentElement).backgroundColor;
 	const paint = performance.getEntriesByName("first-contentful-paint")[0];
-	if (!paint || background !== "rgb(21, 23, 23)")
+	if (!paint || background !== "rgb(9, 8, 17)")
 		throw Error("No styled first paint");
+	const checks = (await invoke<boolean>("smoke_mode"))
+		? await (await import("./smoke.js")).inspectControls(count)
+		: undefined;
 	await invoke("rendered", {
 		detail: JSON.stringify({
 			controls,
+			checks,
 			background,
 			paint: paint.startTime,
 			viewport: [innerWidth, innerHeight],
