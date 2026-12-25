@@ -179,6 +179,9 @@ fn bounded(source: impl Read, mut out: impl Write, limit: u64) -> Result<()> {
     Ok(())
 }
 fn fetch(url: &Url, out: impl Write, limit: u64) -> Result<()> {
+    request(url, out, limit, false)
+}
+fn request(url: &Url, out: impl Write, limit: u64, short: bool) -> Result<()> {
     // Use normal system routing for the allowlisted metadata providers.
     // Pin public addresses on user-supplied audio hosts. Never follow redirects.
     let host = url.domain().ok_or("Missing hostname")?;
@@ -216,6 +219,18 @@ fn fetch(url: &Url, out: impl Write, limit: u64) -> Result<()> {
             &format!("{host}:443:{}", addresses.join(",")),
         ]);
     }
+    if short {
+        // Inspect only the destination. Never follow a shortener to a third party.
+        cmd.args([
+            "--head",
+            "--output",
+            if cfg!(windows) { "NUL" } else { "/dev/null" },
+            "--write-out",
+            "%{redirect_url}",
+        ]);
+    } else {
+        cmd.args(["--location", "--max-redirs", "0"]);
+    }
     let mut child = cmd
         .args([
             "--silent",
@@ -223,9 +238,6 @@ fn fetch(url: &Url, out: impl Write, limit: u64) -> Result<()> {
             "--globoff",
             "--proto",
             "=https",
-            "--location",
-            "--max-redirs",
-            "0",
             "--max-filesize",
             &limit.to_string(),
             "--connect-timeout",
@@ -266,6 +278,7 @@ fn fetch(url: &Url, out: impl Write, limit: u64) -> Result<()> {
 }
 #[derive(Serialize, Default)]
 pub struct Preview {
+    warning: Option<String>,
     provider: String,
     title: String,
     artist: String,
@@ -289,8 +302,27 @@ fn artwork_url(raw: &str) -> Result<Url> {
     }
     Ok(url)
 }
+fn soundcloud_destination(raw: &str) -> Result<Url> {
+    let url = parse(raw)?;
+    if !matches!(
+        url.domain(),
+        Some("soundcloud.com" | "www.soundcloud.com" | "m.soundcloud.com")
+    ) {
+        return Err("Paste the full public soundcloud.com/artist/track link.".into());
+    }
+    Ok(url)
+}
 fn lookup(raw: &str) -> Result<Preview> {
-    match classify(&parse(raw)?)? {
+    let mut url = parse(raw)?;
+    if url.domain() == Some("on.soundcloud.com") {
+        url.set_query(None);
+        let mut redirect = Vec::new();
+        request(&url, &mut redirect, 4096, true).map_err(|_| {
+            "Could not open this short link. Paste the full soundcloud.com/artist/track link."
+        })?;
+        url = soundcloud_destination(std::str::from_utf8(&redirect).map_err(message)?)?;
+    }
+    match classify(&url)? {
         Link::Audio(name) => Ok(Preview {
             provider: "Direct audio".into(),
             title: name,
@@ -320,13 +352,24 @@ fn lookup(raw: &str) -> Result<Preview> {
                 artist: artist.chars().take(250).collect(),
                 thumbnail: meta.thumbnail_url.filter(|s| artwork_url(s).is_ok()),
                 direct: false,
+                warning: None,
             })
         }
     }
 }
+fn recover(raw: &str, reason: String) -> Result<Preview> {
+    if let Ok(Link::Page(provider, _)) = parse(raw).and_then(|u| classify(&u)) {
+        return Ok(Preview {
+            provider: provider.into(),
+            warning: Some(reason),
+            ..Default::default()
+        });
+    }
+    Err(reason)
+}
 #[tauri::command]
 pub async fn check_link(url: String) -> Result<Preview> {
-    tauri::async_runtime::spawn_blocking(move || lookup(&url))
+    tauri::async_runtime::spawn_blocking(move || lookup(&url).or_else(|e| recover(&url, e)))
         .await
         .map_err(message)?
 }
@@ -443,6 +486,11 @@ mod tests {
     use super::*;
     #[test]
     fn routes_and_bounds() {
+        let offline = recover("https://youtu.be/jNQXAC9IVRw", "Offline".into()).unwrap();
+        assert!(!offline.direct && offline.warning.is_some());
+        assert!(recover("https://media.example/song.mp3", "Network".into()).is_err());
+        assert!(soundcloud_destination("https://soundcloud.com/example/title?ref=share").is_ok());
+        assert!(soundcloud_destination("https://media.example/song.mp3").is_err());
         for s in [
             "http://media.example/song.mp3",
             "https://127.0.0.1/song.mp3",
@@ -519,5 +567,13 @@ mod tests {
         assert_eq!(result.title, "Me at the zoo");
         assert!(!result.direct);
         assert!(result.thumbnail.is_some());
+    }
+    #[test]
+    #[ignore = "Explicit online check for SoundCloud public metadata"]
+    fn public_metadata_soundcloud() {
+        let soundcloud = lookup("https://soundcloud.com/forss/flickermood").unwrap();
+        assert_eq!(soundcloud.artist, "Forss");
+        assert!(!soundcloud.direct);
+        assert!(soundcloud.thumbnail.is_some());
     }
 }

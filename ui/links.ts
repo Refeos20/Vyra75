@@ -6,6 +6,7 @@ const button = (id: string) => get<HTMLButtonElement>(id);
 const input = (id: string) => get<HTMLInputElement>(id);
 const { invoke } = window.__TAURI__.core;
 type Preview = {
+	warning: string | null;
 	direct: boolean;
 	provider: string;
 	thumbnail: string | null;
@@ -117,15 +118,20 @@ export function linkPanel(
 			const data = await invoke<Preview>("check_link", { url: link });
 			checked = link;
 			get("linkProvider").textContent = data.provider;
-			get("linkTitle").textContent = data.title;
+			get("linkTitle").textContent = data.warning
+				? "Details unavailable. Retry or enter them below."
+				: data.title;
 			get("pageActions").hidden = data.direct;
 			get("directActions").hidden = !data.direct;
 			preview.hidden = false;
+			if (!get("localImport").hidden && !get("linkPane").hidden)
+				preview.scrollIntoView({ block: "nearest" });
 			if (data.direct)
 				return "Confirm before downloading. Only the audio copy is saved.";
 			title.value = data.title;
 			artist.value = data.artist;
 			suggest();
+			if (data.warning) return data.warning;
 			if (
 				data.thumbnail &&
 				input("readArt").checked &&

@@ -49,7 +49,7 @@
 <label for="trackUrl">Public HTTPS link</label>
 <input id="trackUrl" type="url" autocomplete="off" spellcheck="false" placeholder="https://…" maxlength="4096">
 <button type="button" id="checkLink" class="primary">Check link</button>
-<small>Track pages supply details and artwork. Direct audio files can be saved offline.</small>
+<small>YouTube, SoundCloud and Spotify pages supply details and artwork. Use a direct audio file link to download.</small>
 <div id="linkPreview" hidden>
 <div id="linkHeading"><img id="linkPicture" alt="Cover preview" hidden><div><b id="linkProvider"></b><small id="linkTitle"></small></div></div>
 <div id="directActions" hidden>
@@ -62,7 +62,7 @@
 <label>Artist or uploader<input id="sourceArtist" maxlength="250"></label>
 <label>Local song<select id="matches"></select></label>
 <button type="button" id="applyLink">Apply to selected song</button>
-<button type="button" id="useFile">Choose a local file instead</button>
+<button type="button" id="useFile">Import with a local file</button>
 </div>
 </div>
 <small role="status" id="linkStatus"></small>
@@ -70,7 +70,7 @@
 <small id="importResult" role="status"></small>
 <h3>Import options</h3>
 <label><input type="checkbox" id="readTags" checked>Read title, artist, genre, year and BPM</label>
-<label><input type="checkbox" id="readArt" checked>Preview embedded covers</label>
+<label><input type="checkbox" id="readArt" checked>Preview embedded and linked covers</label>
 <label><input type="checkbox" id="makeBanner">Make a banner from the approved cover</label>
 <label><input type="checkbox" id="scanMissing">Estimate missing BPM</label>
 </section>

@@ -2245,6 +2245,7 @@ body.clipDrag #clipTab {
 
 #toolPanel #localImport:not([hidden]) {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 12px;
 }
 #toolPanel #localImport p,
@@ -2270,7 +2271,7 @@ body.clipDrag #clipTab {
 	background: var(--base);
 	border-radius: 11px;
 }
-#importMethods button {
+#localImport #importMethods button {
 	flex: 1;
 	padding: 7px;
 	border-color: transparent;
@@ -2278,7 +2279,7 @@ body.clipDrag #clipTab {
 	font-size: 13px;
 	color: var(--muted);
 }
-#importMethods button[aria-pressed="true"] {
+#localImport #importMethods button[aria-pressed="true"] {
 	background: var(--raised);
 	color: var(--accent);
 }
@@ -2342,7 +2343,4 @@ body.clipDrag #clipTab {
 	padding-top: 12px;
 	border-top: 1px solid var(--line);
 	font-size: 13px;
-}
-#localImport {
-	grid-template-columns: minmax(0, 1fr);
 }
