@@ -123,13 +123,26 @@ impl Library {
         }
         Ok(())
     }
-    pub fn edit(&self, id: i64, tags: Tags) -> Result<()> {
+    fn validate_cover(cover: &Option<Vec<u8>>) -> Result<()> {
+        if cover
+            .as_ref()
+            .is_some_and(|v| v.len() > 1_000_000 || !v.starts_with(&[255, 216, 255]))
+        {
+            return Err("Invalid cover".into());
+        }
+        Ok(())
+    }
+    // Omitted artwork keeps the previous cover. An empty buffer clears it.
+    pub fn edit(&self, id: i64, tags: Tags, cover: Option<Vec<u8>>) -> Result<()> {
         if tags.title.trim().is_empty() {
             return Err("Enter a title".into());
         }
+        let change = cover.is_some();
+        let cover = cover.filter(|bytes| !bytes.is_empty());
+        Self::validate_cover(&cover)?;
         if self.db()?.execute(
-            "UPDATE tracks SET title=?,artist=?,year=?,genre=? WHERE id=?",
-            params![tags.title.trim(), tags.artist, tags.year, tags.genre, id],
+            "UPDATE tracks SET title=?,artist=?,year=?,genre=?,cover=CASE WHEN ? THEN ? ELSE cover END WHERE id=?",
+            params![tags.title.trim(), tags.artist, tags.year, tags.genre,change,cover,id],
         )? != 1
         {
             return Err("Track unavailable".into());
@@ -138,12 +151,7 @@ impl Library {
     }
 
     pub fn import(&self, path: &Path, cover: Option<Vec<u8>>) -> Result<Track> {
-        if cover
-            .as_ref()
-            .is_some_and(|v| v.len() > 1_000_000 || !v.starts_with(&[255, 216, 255]))
-        {
-            return Err("Invalid cover".into());
-        }
+        Self::validate_cover(&cover)?;
         if !path.is_file() {
             return Err("Select an audio file".into());
         }
@@ -250,10 +258,20 @@ mod tests {
                 year: "2020".into(),
                 genre: "Jazz".into(),
             },
+            None,
         )?;
         let reopened = Library::open(lib.0)?;
         assert_eq!(reopened.list()?[0].tags.title, "Edited");
         assert_eq!(reopened.cover(id)?, art);
+        let replacement = vec![255, 216, 255, 1, 217];
+        reopened.edit(
+            id,
+            reopened.list()?.remove(0).tags,
+            Some(replacement.clone()),
+        )?;
+        assert_eq!(Library::open(reopened.0.clone())?.cover(id)?, replacement);
+        reopened.edit(id, reopened.list()?.remove(0).tags, Some(vec![]))?;
+        assert!(!reopened.list()?[0].cover);
         assert_eq!(fs::read(reopened.audio(id))?, wav);
         let mut decoder = Decoder::try_from(File::open(reopened.audio(id))?)?;
         assert_eq!(

@@ -140,7 +140,7 @@ impl Player {
             loop {
                 // Keep advancing while the WebView is minimized. Idle players sleep.
                 let command = if session.running {
-                    match rx.recv_timeout(Duration::from_millis(40)) {
+                    match rx.recv_timeout(session.wake_after()) {
                         Ok(command) => Some(command),
                         Err(mpsc::RecvTimeoutError::Timeout) => None,
                         Err(mpsc::RecvTimeoutError::Disconnected) => break,
@@ -188,6 +188,9 @@ struct Session {
     running: bool,
     failure: Option<String>,
 }
+fn overlap_seconds(duration: f32) -> f32 {
+    1.0_f32.min(duration * 0.4)
+}
 fn fade_levels(elapsed: f32, length: f32) -> (f32, f32) {
     let incoming = (elapsed / length.max(0.001)).clamp(0.0, 1.0);
     (1.0 - incoming, incoming)
@@ -200,6 +203,25 @@ impl Session {
         if let Some(s) = &self.sink {
             s.set_volume(1.0)
         }
+    }
+    // The audio device drives playback. Wake frequently only at transitions.
+    fn wake_after(&self) -> Duration {
+        if self.fading.is_some() {
+            return Duration::from_millis(20);
+        }
+        if self.duration <= 0.0 {
+            return Duration::from_millis(75);
+        }
+        let position = self
+            .sink
+            .as_ref()
+            .map_or(0.0, |s| s.get_pos().as_secs_f32());
+        let lead = if self.crossfade && self.queue.next(false).is_some() {
+            overlap_seconds(self.duration)
+        } else {
+            0.0
+        };
+        Duration::from_secs_f32((self.duration - position - lead).clamp(0.015, 0.75))
     }
     fn tick(&mut self, levels: &Arc<Levels>) -> Result<()> {
         if !self.running {
@@ -224,7 +246,7 @@ impl Session {
             && self.fading.is_none()
             && self.duration > 0.0
             && remaining > 0.0
-            && remaining <= 3.0_f32.min(self.duration * 0.4)
+            && remaining <= overlap_seconds(self.duration)
             && self.queue.next(false).is_some();
         if ended || overlap {
             self.running = false;
@@ -233,6 +255,10 @@ impl Session {
                     self.fading = self.sink.take().map(|old| (old, remaining));
                 }
                 self.load(id, levels, true)?;
+            } else {
+                self.sink = None;
+                self.mixer = None;
+                self.stream = None;
             }
         }
         Ok(())
@@ -432,9 +458,11 @@ mod tests {
     }
     #[test]
     fn fade_and_meter() {
-        assert_eq!(fade_levels(0.0, 3.0), (1.0, 0.0));
-        assert_eq!(fade_levels(1.5, 3.0), (0.5, 0.5));
-        assert_eq!(fade_levels(3.2, 3.0), (0.0, 1.0));
+        assert_eq!(overlap_seconds(180.0), 1.0);
+        assert_eq!(overlap_seconds(1.0), 0.4);
+        assert_eq!(fade_levels(0.0, 1.0), (1.0, 0.0));
+        assert_eq!(fade_levels(0.5, 1.0), (0.5, 0.5));
+        assert_eq!(fade_levels(1.2, 1.0), (0.0, 1.0));
         let levels = Levels::default();
         levels.meter(true);
         levels.record(-0.75, 0.2);

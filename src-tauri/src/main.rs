@@ -53,8 +53,13 @@ fn artwork(library: State<Library>, id: i64) -> Result<tauri::ipc::Response, Str
 }
 
 #[tauri::command]
-fn edit(library: State<Library>, id: i64, tags: Tags) -> Result<(), String> {
-    library.edit(id, tags).map_err(message)
+fn edit(
+    library: State<Library>,
+    id: i64,
+    tags: Tags,
+    cover: Option<Vec<u8>>,
+) -> Result<(), String> {
+    library.edit(id, tags, cover).map_err(message)
 }
 
 #[tauri::command]
