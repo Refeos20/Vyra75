@@ -182,6 +182,15 @@ impl Library {
         if !path.is_file() {
             return Err("Select an audio file".into());
         }
+        #[cfg(windows)]
+        let extracted = crate::video::extract(&self.0, path)
+            .map_err(|e| format!("Unable to extract video audio. {e}"))?;
+        #[cfg(windows)]
+        let mut input = match &extracted {
+            Some(temp) => temp.open()?,
+            None => File::open(path)?,
+        };
+        #[cfg(not(windows))]
         let mut input = File::open(path)?;
         let title = path
             .file_stem()

@@ -79,12 +79,27 @@ let beforeClip: string | undefined;
 export function isClip(paths: string[]) {
 	return paths.length === 1 && /\.(gif|mp4|mov|webm|m4v)$/i.test(paths[0]);
 }
-export function dragTarget(type: string, paths: string[] = []) {
+let dragging: string[] = [];
+export function dragTarget(
+	type: string,
+	paths: string[] = [],
+	position?: { x: number; y: number },
+) {
+	if (paths.length) dragging = paths;
+	const files = paths.length ? paths : dragging;
+	const inTools = position ? get("tools").getBoundingClientRect() : null;
+	const overTools =
+		!!position &&
+		!!inTools &&
+		position.x / devicePixelRatio >= inTools.left &&
+		position.x / devicePixelRatio <= inTools.right &&
+		position.y / devicePixelRatio >= inTools.top &&
+		position.y / devicePixelRatio <= inTools.bottom;
+	const gallery = isClip(files) && (/\.gif$/i.test(files[0]) || overTools);
 	// WebView2 supplies paths on enter and drop, but not on over.
-	if (type === "over" && !paths.length) return;
+
 	const hover = type === "enter" || type === "over";
-	const clip =
-		hover && isClip(paths) && !document.querySelector("dialog[open]");
+	const clip = hover && gallery && !document.querySelector("dialog[open]");
 	document.body.classList.toggle("drag", hover && !clip);
 	document.body.classList.toggle("clipDrag", clip);
 	if (clip && beforeClip === undefined) {
@@ -94,8 +109,10 @@ export function dragTarget(type: string, paths: string[] = []) {
 	} else if (!clip && beforeClip !== undefined) {
 		const prior = beforeClip;
 		beforeClip = undefined;
-		if ((type !== "drop" || !isClip(paths)) && prior !== panel) activate(prior);
+		if ((type !== "drop" || !gallery) && prior !== panel) activate(prior);
 	}
+	if (!hover) dragging = [];
+	return gallery;
 }
 export function dropClip(path: string) {
 	if (panel !== "loops") activate("loops", true);

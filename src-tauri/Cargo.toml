@@ -13,6 +13,9 @@ serde = { version = "1", features = ["derive"] }
 rusqlite = { version = "0.37", features = ["bundled"] }
 rodio = { version = "0.21.1", default-features = false, features = ["playback", "mp3", "vorbis", "wav", "flac"] }
 
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", features = ["Storage_Streams","Media_Transcoding","Media_MediaProperties","Media_Editing","UI","Foundation_Collections"] }
+
 [profile.dev]
 debug = 0
 
@@ -43,3 +46,5 @@ opt-level = 2
 opt-level = 2
 [profile.dev.package.symphonia-format-riff]
 opt-level = 2
+
+

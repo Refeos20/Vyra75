@@ -327,8 +327,13 @@ export async function inspectControls(expected: number) {
 	find("visualTab").click();
 	const { dragTarget } = await import("./panels.js");
 	for (const path of ["example.GIF", "example.mp4"]) {
-		dragTarget("enter", [path]);
-		dragTarget("over");
+		const rect = find("tools").getBoundingClientRect();
+		const point = {
+			x: (rect.left + 10) * devicePixelRatio,
+			y: (rect.top + 10) * devicePixelRatio,
+		};
+		dragTarget("enter", [path], point);
+		dragTarget("over", [], point);
 		requireState(
 			visible("clipStage") &&
 				getComputedStyle(find("clipStage")).outlineStyle === "dashed" &&
@@ -338,6 +343,9 @@ export async function inspectControls(expected: number) {
 		dragTarget("leave");
 		requireState(visible("visual") && !visible("clipStage"), "Restore panel");
 	}
+	dragTarget("enter", ["local.mp4"], { x: 100, y: 140 });
+	requireState(document.body.classList.contains("drag"), "Extract video audio");
+	dragTarget("leave");
 	dragTarget("enter", ["song.mp3"]);
 	requireState(
 		getComputedStyle(find("list")).outlineStyle === "dashed",

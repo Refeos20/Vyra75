@@ -17,6 +17,8 @@ mod spectrum;
 mod stats;
 mod tempo;
 mod timegrid;
+#[cfg(windows)]
+mod video;
 use audio::{Action, Player, Status};
 use library::{Library, Tags, Track};
 use tauri::{Manager, State};
@@ -30,7 +32,13 @@ fn message(e: impl std::fmt::Display) -> String {
 async fn pick(app: tauri::AppHandle) -> Vec<std::path::PathBuf> {
     app.dialog()
         .file()
-        .add_filter("Audio", &["mp3", "ogg", "oga", "wav", "flac", "wave"])
+        .add_filter(
+            "Music and video",
+            &[
+                "mp3", "ogg", "oga", "wav", "flac", "wave", "mp4", "m4v", "mov", "mkv", "webm",
+                "avi", "wmv", "mpg", "mpeg",
+            ],
+        )
         .add_filter("All files", &["*"])
         .blocking_pick_files()
         .unwrap_or_default()

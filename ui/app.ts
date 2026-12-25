@@ -14,7 +14,6 @@ import {
 	dragTarget,
 	dropClip,
 	enqueue,
-	isClip,
 	syncPanel,
 } from "./panels.js";
 import {
@@ -67,7 +66,13 @@ declare global {
 			webview: {
 				getCurrentWebview(): {
 					onDragDropEvent(
-						cb: (e: { payload: { type: string; paths: string[] } }) => void,
+						cb: (e: {
+							payload: {
+								type: string;
+								paths: string[];
+								position?: { x: number; y: number };
+							};
+						}) => void,
 					): Promise<unknown>;
 				};
 			};
@@ -599,7 +604,11 @@ async function batch(paths: string[]) {
 			const name = path.split(/[\\/]/).pop() || path;
 			const cover = await chooseCover(name);
 			if (cover === undefined) break;
-			note(`Importing ${name}…`);
+			note(
+				/\.(mp4|mov|m4v|webm|mkv|avi|wmv|mpg|mpeg)$/i.test(name)
+					? `Extracting audio from ${name}…`
+					: `Importing ${name}…`,
+			);
 			try {
 				const t = await invoke<Track>("import", { path, cover });
 				add(t);
@@ -626,10 +635,10 @@ async function init() {
 		(id) => library.get(id)?.tags.title ?? "Unavailable track",
 	);
 	await webview.getCurrentWebview().onDragDropEvent(({ payload }) => {
-		dragTarget(payload.type, payload.paths);
+		const clip = dragTarget(payload.type, payload.paths, payload.position);
 		if (payload.type === "drop") {
 			if (get<HTMLDialogElement>("crop").open) dropCover(payload.paths);
-			else if (isClip(payload.paths)) dropClip(payload.paths[0]);
+			else if (clip) dropClip(payload.paths[0]);
 			else batch(payload.paths).catch(note);
 		}
 	});
