@@ -26,6 +26,7 @@ pub struct Levels(
     AtomicU32,
     pub crate::contour::Controls,
     pub crate::timegrid::Controls,
+    pub crate::custom::Kit,
 );
 impl Levels {
     pub fn meter(&self, enabled: bool) -> [f32; 2] {
@@ -105,6 +106,7 @@ struct Stereo<S> {
     timegrid: crate::timegrid::Grid,
     grid: Arc<crate::tempo::Grid>,
     click: crate::tempo::Click,
+    voice: crate::custom::Voice,
     rack: crate::dsp::Rack,
     envelope: Envelope,
     source: Frames<S>,
@@ -140,7 +142,10 @@ impl<S: Source> Iterator for Stereo<S> {
         let (l, r) = self
             .stream_mix
             .frame(left, right, &mut self.limit, self.release);
-        let (l, r) = add_click(l, r, click);
+        let sample = self
+            .voice
+            .sample(&self.levels.9, &self.grid, self.source.clock.seconds(), hz);
+        let (l, r) = add_click(l, r, (click + sample).clamp(-0.999, 0.999));
         self.envelope.push(&self.levels, l, r);
         if self.levels.5.load(Ordering::Relaxed) {
             self.levels.4.push((l + r) * 0.5, self.sample_rate())
@@ -168,6 +173,7 @@ impl<S: Source> Source for Stereo<S> {
         self.contour = Default::default();
         self.timegrid.reset();
         self.click = Default::default();
+        self.voice = Default::default();
         self.envelope = Envelope::default();
         self.right = None;
         self.limit = 1.0;
@@ -378,9 +384,13 @@ impl Session {
                 bpm,
                 offset,
                 volume,
+                custom,
+                pulse,
+                tuning,
             } => {
-                levels.6.store(volume.min(100) as u32, Ordering::Relaxed);
                 if self.grid_id == Some(id) {
+                    levels.6.store(volume.min(100) as u32, Ordering::Relaxed);
+                    levels.9.set(custom, pulse, tuning);
                     self.grid.set(bpm, offset)
                 }
             }
@@ -499,6 +509,7 @@ impl Session {
             timegrid: crate::timegrid::Grid::new(source.input.sample_rate()),
             grid: self.grid.clone(),
             click: Default::default(),
+            voice: Default::default(),
             rack: crate::dsp::Rack::new(source.input.sample_rate()),
             envelope: Envelope::default(),
             source,

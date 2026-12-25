@@ -35,6 +35,46 @@ const refresh = get<HTMLButtonElement>("detect");
 const { invoke } = window.__TAURI__.core;
 const volume = get<HTMLInputElement>("clickVolume");
 const songKey = get("songKey");
+const custom = get<HTMLInputElement>("sampleOn");
+const choose = get<HTMLButtonElement>("pickSound");
+const gain = get<HTMLInputElement>("sampleGain"),
+	pulse = get<HTMLInputElement>("pulseRate"),
+	tuning = get<HTMLInputElement>("samplePitch");
+let loaded = false;
+function labels() {
+	get("sampleGainText").textContent = gain.value + "%";
+	get("pulseRateText").textContent = pulse.valueAsNumber / 4 + "×";
+	get("samplePitchText").textContent = tuning.value + " st";
+}
+for (const slider of [gain, pulse, tuning]) {
+	slider.value = localStorage.getItem(slider.id) ?? slider.value;
+	slider.oninput = () => {
+		labels();
+		send();
+	};
+	slider.onchange = () => localStorage.setItem(slider.id, slider.value);
+}
+labels();
+custom.onchange = send;
+async function sound(pick: boolean) {
+	choose.disabled = true;
+	try {
+		const name = await invoke<string | null>("click_sound", { choose: pick });
+		if (!name) return;
+		loaded = true;
+		get("sampleName").textContent = name + " · first 5 s";
+		if (pick) {
+			custom.checked = true;
+			enabled.checked = false;
+		}
+		send();
+	} catch (e) {
+		note.textContent = String(e);
+	} finally {
+		choose.disabled = false;
+	}
+}
+choose.onclick = () => void sound(true);
 const keys = new Map<number, string>();
 volume.value = localStorage.getItem("clickVolume") ?? "50";
 get("clickValue").textContent = `${volume.value}%`;
@@ -53,16 +93,22 @@ const tempos = new Map<number, Tempo>();
 function send() {
 	save.disabled =
 		!current || !bpm.validity.valid || !Number.isFinite(bpm.valueAsNumber);
+	custom.disabled = !loaded || save.disabled;
 	if (!current) return;
 	const value = bpm.valueAsNumber;
 	if (bpm.validity.valid && Number.isFinite(value)) gridTempo(value, offset);
 	void invoke("control", {
 		command: {
 			kind: "beat",
-			volume: volume.valueAsNumber,
+			volume: enabled.checked ? volume.valueAsNumber : 0,
+			custom: custom.checked && loaded ? gain.valueAsNumber : 0,
+			pulse: pulse.valueAsNumber,
+			tuning: tuning.valueAsNumber,
 			id: current,
 			bpm:
-				enabled.checked && bpm.validity.valid && Number.isFinite(value)
+				(enabled.checked || custom.checked) &&
+				bpm.validity.valid &&
+				Number.isFinite(value)
 					? value
 					: 0,
 			offset,
@@ -96,7 +142,11 @@ async function scan(alternate = false) {
 		if (token !== version) return;
 		songKey.textContent = key ?? "Uncertain";
 		keys.set(id, songKey.textContent);
-		if (!alternate && tempos.has(id)) return;
+		if (!alternate && tempos.has(id)) {
+			note.textContent =
+				tags?.bpm === tempos.get(id)?.value ? "Saved tempo" : "Manual tempo";
+			return;
+		}
 		if (!beat) {
 			note.textContent = "No steady beat found. Enter BPM manually.";
 			return;
@@ -139,22 +189,29 @@ export function tempoTrack(id?: number, songTags?: { bpm: number | null }) {
 	gridTempo(120, 0);
 	refresh.disabled = bpm.disabled = !id;
 	enabled.disabled = true;
+	custom.disabled = true;
 	note.textContent = id
 		? "Enter BPM or detect the beat."
 		: "Select a song to detect its tempo.";
 	if (!id) return;
-	if (tags?.bpm && !tempos.has(id))
+	if (tags?.bpm && tempos.get(id)?.value !== tags.bpm)
 		tempos.set(id, { value: tags.bpm, offset: 0, manual: true });
 	const saved = tempos.get(id);
 	if (saved) {
 		show(saved);
 		if (tags?.bpm === saved.value) note.textContent = "Saved tempo";
 		if (open && !keys.has(id)) void scan();
-	} else if (open || enabled.checked || get<HTMLInputElement>("gridOn").checked)
+	} else if (
+		open ||
+		custom.checked ||
+		enabled.checked ||
+		get<HTMLInputElement>("gridOn").checked
+	)
 		void scan();
 }
 refresh.onclick = () => void scan(true);
 enabled.onchange = send;
+void sound(false);
 bpm.oninput = () => {
 	if (!current) return;
 	version++;

@@ -32,6 +32,9 @@ pub enum Control {
         bpm: f32,
         offset: f32,
         volume: u8,
+        custom: u8,
+        pulse: u8,
+        tuning: i8,
     },
     Pitch {
         semitones: Option<i16>,

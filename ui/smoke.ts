@@ -295,6 +295,11 @@ export async function inspectControls(expected: number) {
 	find("tempoTab").click();
 	requireState(
 		visible("clickVolume") &&
+			visible("pickSound") &&
+			visible("sampleGain") &&
+			visible("pulseRate") &&
+			visible("samplePitch") &&
+			visible("saveBpm") &&
 			visible("songKey") &&
 			visible("bpm") &&
 			visible("clickOn") &&

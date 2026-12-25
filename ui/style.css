@@ -1422,6 +1422,7 @@ body.drag #crop canvas {
 	padding: 7px 10px;
 }
 .tempoValue {
+	flex-wrap: wrap;
 	display: flex;
 	align-items: baseline;
 	justify-content: center;
@@ -1454,75 +1455,6 @@ body.drag #crop canvas {
 	width: 18px;
 	height: 18px;
 	accent-color: var(--accent);
-}
-#lyrics .bus {
-	justify-content: space-between;
-}
-#lyricSong {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	min-width: 0;
-}
-#lyricState {
-	color: var(--muted);
-}
-#lyrics button,
-#saveBpm {
-	padding: 6px 9px;
-	font-size: 12px;
-	white-space: nowrap;
-}
-#blocks article {
-	padding: 9px;
-	margin: 10px 0;
-	border-radius: 12px;
-	background: var(--raised);
-	border: 1px solid var(--edge);
-}
-#lyrics #blocks article > div {
-	display: flex;
-	gap: 6px;
-}
-#blocks button:where(:first-child) {
-	touch-action: none;
-	cursor: grab;
-	color: var(--accent);
-}
-#lyrics #blocks input,
-#blocks textarea {
-	font: inherit;
-	color: inherit;
-	min-width: 0;
-	background: transparent;
-	border: 0;
-	padding: 5px;
-	width: 100%;
-}
-#lyrics #blocks input {
-	font-size: 13px;
-	font-weight: 600;
-	color: var(--accent);
-}
-#blocks textarea {
-	resize: vertical;
-	min-height: 64px;
-	line-height: 1.55;
-	margin-top: 6px;
-	user-select: text;
-	font-size: 14px;
-}
-#blocks .moving {
-	opacity: 0.55;
-}
-#blocks .above {
-	box-shadow: 0 -3px var(--accent);
-}
-#blocks .below {
-	box-shadow: 0 3px var(--accent);
-}
-#editBpm {
-	width: 95px;
 }
 #songKey {
 	color: var(--accent);
@@ -2091,4 +2023,103 @@ body.clipDrag #clipTab {
 	#toolPanel .bare .returnTools {
 		opacity: 0.7;
 	}
+}
+#lyrics .bus {
+	justify-content: space-between;
+}
+#lyricSong {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	min-width: 0;
+}
+#lyricState {
+	color: var(--muted);
+}
+#lyrics button,
+#saveBpm {
+	padding: 6px 9px;
+	font-size: 12px;
+	white-space: nowrap;
+}
+#blocks article {
+	padding: 9px;
+	margin: 10px 0;
+	border-radius: 12px;
+	background: var(--raised);
+	border: 1px solid var(--edge);
+}
+#lyrics #blocks article > div {
+	display: flex;
+	gap: 6px;
+}
+#blocks button:where(:first-child) {
+	touch-action: none;
+	cursor: grab;
+	color: var(--accent);
+}
+#lyrics #blocks input,
+#blocks textarea {
+	font: inherit;
+	color: inherit;
+	min-width: 0;
+	background: transparent;
+	border: 0;
+	padding: 5px;
+	width: 100%;
+}
+#lyrics #blocks input {
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--accent);
+}
+#blocks textarea {
+	resize: vertical;
+	min-height: 64px;
+	line-height: 1.55;
+	margin-top: 6px;
+	user-select: text;
+	font-size: 14px;
+}
+#blocks .moving {
+	opacity: 0.55;
+}
+#blocks .above {
+	box-shadow: 0 -3px var(--accent);
+}
+#blocks .below {
+	box-shadow: 0 3px var(--accent);
+}
+#editBpm {
+	width: 95px;
+}
+#sampleKit {
+	margin-top: 16px;
+	border-top: 1px solid var(--line);
+	font-size: 13px;
+}
+#sampleKit > label {
+	margin-top: 12px;
+	display: grid;
+	grid-template-columns: 74px minmax(0, 1fr) 46px;
+	align-items: center;
+	gap: 8px;
+}
+#sampleKit output {
+	text-align: right;
+	color: var(--accent);
+}
+#sampleName {
+	display: block;
+	color: var(--muted);
+	overflow-wrap: anywhere;
+	padding-top: 7px;
+}
+#sampleKit input[type="range"] {
+	width: 100%;
+	min-width: 0;
+}
+#pickSound {
+	padding: 6px 9px;
+	font-size: 12px;
 }

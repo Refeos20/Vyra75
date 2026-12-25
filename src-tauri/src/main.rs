@@ -5,6 +5,7 @@ mod arrange;
 mod audio;
 mod clip;
 mod contour;
+mod custom;
 mod dsp;
 mod key;
 mod library;
@@ -219,6 +220,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            custom::click_sound,
             lyrics::lyrics,
             lyrics::save_lyrics,
             lyrics::save_bpm,

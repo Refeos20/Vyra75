@@ -53,6 +53,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 #[derive(Default)]
 pub struct Grid(AtomicU64);
 impl Grid {
+    pub fn beat(&self, seconds: f64) -> Option<f64> {
+        let bits = self.0.load(Ordering::Relaxed);
+        let bpm = f32::from_bits((bits >> 32) as u32);
+        let origin = f32::from_bits(bits as u32);
+        (bpm > 0.).then_some((seconds - f64::from(origin)) * f64::from(bpm) / 60.)
+    }
     pub fn set(&self, bpm: f32, offset: f32) {
         let tempo = if bpm > 0. { bpm.clamp(30., 300.) } else { 0. };
         self.0.store(

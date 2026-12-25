@@ -8,6 +8,7 @@ let current: number | undefined,
 	visible = false,
 	revision = 0,
 	blocks: Block[] = [];
+const failed = new Map<number, Block[]>();
 const dirty = new Map<number, Block[]>();
 let saving = false;
 async function save() {
@@ -23,6 +24,8 @@ async function save() {
 					if (current === id) info.textContent = "Saved";
 				}
 			} catch (e) {
+				if (dirty.get(id) !== snapshot) continue;
+				failed.set(id, snapshot);
 				if (current === id) info.textContent = String(e);
 				dirty.delete(id);
 				if (current === id) get("retryLyrics").hidden = false;
@@ -36,6 +39,7 @@ function change() {
 	if (!current) return;
 	info.textContent = "Saving…";
 	get("retryLyrics").hidden = true;
+	failed.delete(current);
 	dirty.set(current, structuredClone(blocks));
 	void save();
 }
@@ -153,10 +157,14 @@ async function load() {
 	info.textContent = id ? "Loading…" : "Select a song";
 	if (!id || !visible) return;
 	try {
-		const values = dirty.get(id) ?? (await invoke<Block[]>("lyrics", { id }));
+		const values =
+			dirty.get(id) ??
+			failed.get(id) ??
+			(await invoke<Block[]>("lyrics", { id }));
 		if (token !== revision) return;
 		blocks = structuredClone(values);
-		info.textContent = "Autosave on";
+		get("retryLyrics").hidden = !failed.has(id);
+		info.textContent = failed.has(id) ? "Unsaved changes" : "Autosave on";
 		draw();
 	} catch (e) {
 		if (token === revision) info.textContent = String(e);
