@@ -29,6 +29,7 @@ pub enum Control {
         id: i64,
         bpm: f32,
         offset: f32,
+        volume: u8,
     },
     Pitch {
         semitones: Option<i16>,

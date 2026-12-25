@@ -41,7 +41,8 @@
 <div class="bus"><h2>Tempo</h2><button id="detect" type="button" disabled title="Detect BPM again">↻ Refresh</button></div>
 <div class="tempoValue"><input type="number" id="bpm" min="30" max="300" step="0.1" placeholder="—" disabled aria-label="Song BPM"><label for="bpm">BPM</label></div>
 <p role="status" id="tempoInfo">Select a song to detect its tempo.</p>
-<label class="bus">Metronome<input id="clickOn" type="checkbox" disabled></label>
+<div class="bus">Estimated key <b id="songKey">—</b></div><label class="bus">Metronome<input id="clickOn" type="checkbox" disabled></label>
+<label class="bus">Click volume<input id="clickVolume" type="range" min="0" max="100" value="50"><output id="clickValue">50%</output></label>
 </section>
 <section id="rack" hidden>
 <div class="bus"><h2>Audio FX</h2><button id="dry" type="button">Bypass</button></div>
@@ -90,3 +91,4 @@
 <p id="editError" role="alert"></p>
 <div class="actions"><button id="close" type="button">Cancel</button><button class="primary" type="submit">Save changes</button></div></form></dialog>
 <script type="module" src="app.js"></script></body></html>
+

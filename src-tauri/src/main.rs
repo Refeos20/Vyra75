@@ -3,6 +3,7 @@
 
 mod audio;
 mod dsp;
+mod key;
 mod library;
 mod pitch;
 mod playlists;

@@ -5,6 +5,16 @@ const enabled = get<HTMLInputElement>("clickOn");
 const note = get("tempoInfo");
 const refresh = get<HTMLButtonElement>("detect");
 const { invoke } = window.__TAURI__.core;
+const volume = get<HTMLInputElement>("clickVolume");
+const songKey = get("songKey");
+const keys = new Map<number, string>();
+volume.value = localStorage.getItem("clickVolume") ?? "50";
+get("clickValue").textContent = `${volume.value}%`;
+volume.oninput = () => {
+	get("clickValue").textContent = `${volume.value}%`;
+	send();
+};
+volume.onchange = () => localStorage.setItem("clickVolume", volume.value);
 let current: number | undefined;
 let open = false;
 let offset = 0;
@@ -18,6 +28,7 @@ function send() {
 	void invoke("control", {
 		command: {
 			kind: "beat",
+			volume: volume.valueAsNumber,
 			id: current,
 			bpm:
 				enabled.checked && bpm.validity.valid && Number.isFinite(value)
@@ -42,13 +53,23 @@ async function scan(alternate = false) {
 	const token = ++version;
 	busy = true;
 	refresh.disabled = true;
-	note.textContent = "Listening for a beat…";
+	note.textContent = "Detecting tempo and key…";
 	try {
-		const [value, phase] = await invoke<[number, number]>("analyze_bpm", {
-			alternate,
-			id,
-		});
+		const [beat, key] = await invoke<[[number, number] | null, string | null]>(
+			"analyze_bpm",
+			{
+				alternate,
+				id,
+			},
+		);
 		if (token !== version) return;
+		songKey.textContent = key ?? "Uncertain";
+		keys.set(id, songKey.textContent);
+		if (!beat) {
+			note.textContent = "No steady beat found. Enter BPM manually.";
+			return;
+		}
+		const [value, phase] = beat;
 		const rounded = Math.round(value);
 		const tempo = {
 			value:
@@ -76,6 +97,7 @@ export function tempoPanel(visible: boolean) {
 export function tempoTrack(id?: number) {
 	if (id === current) return;
 	current = id;
+	songKey.textContent = id ? (keys.get(id) ?? "—") : "—";
 	version++;
 	busy = false;
 	bpm.value = "";

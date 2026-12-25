@@ -95,12 +95,13 @@ impl Click {
         0.22 * env * env * (std::f32::consts::TAU * 1400. * time).sin()
     }
 }
+type Detection = (Option<(f32, f32)>, Option<String>);
 #[tauri::command]
 pub async fn analyze_bpm(
     library: State<'_, Library>,
     id: i64,
     alternate: bool,
-) -> Result<(f32, f32), String> {
+) -> Result<Detection, String> {
     static GENERATION: AtomicU64 = AtomicU64::new(0);
     let token = GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
     let path = library.audio(id);
@@ -122,6 +123,7 @@ pub async fn analyze_bpm(
         }
         let rate = decoder.sample_rate();
         let channels = decoder.channels();
+        let mut key = crate::key::Key::new(rate);
         let mut envelope = Vec::with_capacity(12000);
         let (mut bass, mut level, mut prev, mut ticks) = (0f32, 0f32, 0f32, 0u32);
         let alpha = (700. / rate as f32).min(1.);
@@ -132,6 +134,7 @@ pub async fn analyze_bpm(
                 sum += decoder.next().unwrap_or_default()
             }
             let x = sum / channels as f32;
+            key.push(x);
             bass += alpha * (x - bass);
             level += bass.abs() + (x - bass).abs() * 0.45;
             ticks += 200;
@@ -150,9 +153,9 @@ pub async fn analyze_bpm(
         for v in &mut envelope {
             *v = (*v - mean * 1.5).max(0.);
         }
-        estimate(&envelope)
-            .map(|(bpm, phase)| (bpm, (start + phase).rem_euclid(60. / bpm)))
-            .ok_or_else(|| "No steady beat found. Enter BPM manually.".to_string())
+        let tempo =
+            estimate(&envelope).map(|(bpm, phase)| (bpm, (start + phase).rem_euclid(60. / bpm)));
+        Ok::<_, String>((tempo, key.result()))
     })
     .await
     .map_err(crate::message)?

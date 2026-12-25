@@ -22,6 +22,7 @@ pub struct Levels(
     pub crate::dsp::Controls,
     pub crate::spectrum::Spectrum,
     pub std::sync::atomic::AtomicBool,
+    AtomicU32,
 );
 impl Levels {
     pub fn meter(&self, enabled: bool) -> [f32; 2] {
@@ -108,7 +109,9 @@ impl<S: Source> Iterator for Stereo<S> {
         let hz = self.sample_rate();
         let click = self
             .click
-            .sample(&self.grid, self.source.clock.seconds(), hz);
+            .sample(&self.grid, self.source.clock.seconds(), hz)
+            * self.levels.6.load(Ordering::Relaxed) as f32
+            / 50.;
         let (l, r) = self
             .levels
             .frame(left + click, right + click, &mut self.limit, self.release);
@@ -318,7 +321,13 @@ impl Session {
 
     fn control(&mut self, cmd: Control, levels: &Arc<Levels>) -> Result<()> {
         match cmd {
-            Control::Beat { id, bpm, offset } => {
+            Control::Beat {
+                id,
+                bpm,
+                offset,
+                volume,
+            } => {
+                levels.6.store(volume.min(100) as u32, Ordering::Relaxed);
                 if self.grid_id == Some(id) {
                     self.grid.set(bpm, offset)
                 }

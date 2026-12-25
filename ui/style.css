@@ -1437,3 +1437,18 @@ body.drag #crop canvas {
 	height: 18px;
 	accent-color: var(--accent);
 }
+#songKey {
+	color: var(--accent);
+}
+#clickVolume {
+	min-width: 40px;
+	flex: 1;
+}
+#tempo .bus {
+	margin-top: 10px;
+	flex-wrap: wrap;
+	font-size: 13px;
+}
+#clickValue {
+	width: 37px;
+}
