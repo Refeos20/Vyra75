@@ -37,11 +37,14 @@ impl Library {
             duration REAL NOT NULL DEFAULT 0, cover BLOB
         )",
         )?;
+        crate::playlists::setup(&library.db()?)?;
         Ok(library)
     }
 
-    fn db(&self) -> Result<Connection> {
-        Ok(Connection::open(self.0.join("library.sqlite"))?)
+    pub(crate) fn db(&self) -> Result<Connection> {
+        let db = Connection::open(self.0.join("library.sqlite"))?;
+        db.pragma_update(None, "foreign_keys", "ON")?;
+        Ok(db)
     }
 
     pub fn audio(&self, id: i64) -> PathBuf {

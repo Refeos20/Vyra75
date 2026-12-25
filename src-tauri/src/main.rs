@@ -3,6 +3,7 @@
 
 mod audio;
 mod library;
+mod playlists;
 use audio::{Action, Player, Status};
 use library::{Library, Tags, Track};
 use tauri::{Manager, State};
@@ -91,6 +92,14 @@ fn main() {
     eprintln!("Starting Vyra75");
     tauri::Builder::default()
         .manage(Player::start())
+        .manage(playlists::DropPath::default())
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
+                if let Ok(mut path) = window.state::<playlists::DropPath>().0.lock() {
+                    *path = paths.first().cloned();
+                }
+            }
+        })
         .on_page_load(move |webview, page| {
             if matches!(page.event(), tauri::webview::PageLoadEvent::Finished) {
                 // Wait for the embedded document and stylesheet before exposing WebView2.
@@ -109,7 +118,18 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            pick, import, list, artwork, edit, mix, transport, rendered
+            pick,
+            import,
+            list,
+            artwork,
+            edit,
+            mix,
+            transport,
+            rendered,
+            playlists::playlists,
+            playlists::save_playlist,
+            playlists::delete_playlist,
+            playlists::dropped_cover
         ])
         .plugin(tauri_plugin_dialog::init())
         .run(tauri::generate_context!())
