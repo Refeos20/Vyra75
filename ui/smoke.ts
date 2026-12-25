@@ -97,6 +97,12 @@ export async function inspectControls(expected: number) {
 		find("keep").click();
 		row.querySelector<HTMLButtonElement>(".editSong")?.click();
 		requireState(visible("changeCover"), "Cover editor missing");
+		await find("openCuts").onclick?.(new PointerEvent("click"));
+		requireState(
+			visible("timeline") && visible("saveRanges") && visible("listenJoin"),
+			"Song editor",
+		);
+		find("cancelCuts").click();
 		find("changeCover").click();
 		requireState(
 			visible("preview") && find("skip").textContent === "Remove cover",

@@ -39,6 +39,7 @@ impl Library {
         )?;
         crate::playlists::setup(&library.db()?)?;
         crate::stats::setup(&library.db()?)?;
+        crate::arrange::setup(&library.db()?)?;
         Ok(library)
     }
 
@@ -55,7 +56,7 @@ impl Library {
     pub fn list(&self) -> Result<Vec<Track>> {
         let db = self.db()?;
         let mut query = db.prepare(
-            "SELECT id,title,artist,year,genre,duration,cover IS NOT NULL FROM tracks ORDER BY ordinal IS NULL,ordinal,id",
+            "SELECT id,title,artist,year,genre,duration+coalesce((SELECT sum((b-a)*(passes-1)) FROM regions WHERE track=tracks.id),0)/1000.0,cover IS NOT NULL FROM tracks ORDER BY ordinal IS NULL,ordinal,id",
         )?;
         let rows = query.query_map([], |r| {
             Ok(Track {
@@ -261,7 +262,19 @@ mod tests {
             },
             None,
         )?;
+        let cuts = [[100, 200, 0], [400, 600, 3]];
+        crate::arrange::save(&mut lib.db()?, id, &cuts)?;
         let reopened = Library::open(lib.0)?;
+        assert_eq!(reopened.list()?[0].duration, 1.3);
+        let edits = crate::arrange::read(&reopened.db()?, id)?;
+        assert_eq!(edits, cuts);
+        let decoder = Decoder::try_from(File::open(reopened.audio(id))?)?;
+        assert_eq!(
+            crate::arrange::Arrangement::new(decoder, &edits)?.count(),
+            10400
+        );
+        crate::arrange::save(&mut reopened.db()?, id, &[])?;
+        assert_eq!(reopened.list()?[0].duration, 1.);
         assert_eq!(reopened.list()?[0].tags.title, "Edited");
         assert_eq!(reopened.cover(id)?, art);
         let replacement = vec![255, 216, 255, 1, 217];

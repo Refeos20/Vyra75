@@ -1,5 +1,6 @@
 import "./theme.js";
 import "./stars.js";
+import { arrange } from "./arrange.js";
 import { chooseCover, dropCover } from "./crop.js";
 import { grip } from "./drag.js";
 import { progress } from "./lab.js";
@@ -241,6 +242,25 @@ editor.onclose = () => {
 	releasePreview();
 	draft = undefined;
 	editing = undefined;
+};
+get("openCuts").onclick = async () => {
+	const track = editing;
+	if (!track) return;
+	try {
+		if (playing && !(await transport("toggle"))) return;
+		await arrange(track.id, track.tags.title, async (duration) => {
+			track.duration = duration;
+			const cell = get(`row${track.id}`).querySelector("time");
+			if (cell) cell.textContent = time(duration);
+			if (track === selected) {
+				highlight(track);
+				await transport("load");
+			}
+			get("editError").textContent = "Cuts and loops saved.";
+		});
+	} catch (e) {
+		get("editError").textContent = String(e);
+	}
 };
 get("changeCover").onclick = async () => {
 	if (!editing) return;

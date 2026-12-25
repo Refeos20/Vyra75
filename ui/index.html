@@ -111,8 +111,22 @@
 <button type="button" id="image">Choose image</button><p class="hint">or drop a PNG, JPEG or WebP here</p>
 <p id="problem" role="alert"></p>
 <div class="actions"><button type="button" id="cancel">Cancel</button><button type="button" id="skip">Skip cover</button><button type="button" id="use" class="primary" disabled>Use cover</button></div></dialog>
+<dialog id="arranger" aria-labelledby="arrTitle">
+<div class="bus"><h2 id="arrTitle">Cuts &amp; loops</h2><button type="button" id="cancelCuts">Close</button></div>
+<div class="bus"><b id="arrSong"></b><span id="arrDuration"></span></div>
+<canvas id="timeline" width="1200" height="210" aria-label="Original song waveform. Drag to select a range or adjust its edges."></canvas>
+<div class="bus"><small id="leftTime"></small><label>Zoom<input id="arrZoom" type="range" min="1" max="60" value="1"></label><small id="rightTime"></small></div>
+<input id="arrScroll" aria-label="Scroll waveform" type="range" min="0" max="1000" value="0" hidden>
+<small>Drag on the original waveform or enter m:ss.sss. Drag either edge to fine-tune.</small>
+<div class="bus bounds"><label>From<input id="fromTime" aria-label="Start time"></label><label>To<input id="toTime" aria-label="End time"></label>
+<label>Plays<input id="passes" type="number" min="2" max="99" value="2"></label></div>
+<div class="bus"><button type="button" id="cut">Cut selection</button><button type="button" id="repeatPart">Loop selection</button><button type="button" id="newRange">New selection</button></div>
+<div id="regions"></div>
+<div class="bus"><button type="button" id="listenRange">▶ Selection</button><button type="button" id="listenJoin">▶ Transition</button><button type="button" id="listenEdit">▶ Edited song</button><button type="button" id="stopRange">Stop</button></div>
+<div class="bus"><small id="arrNote" role="status"></small><button type="button" id="undoRange">Undo</button><button type="button" id="restoreRange">Restore full song</button><button id="saveRanges" type="button" class="primary">Save edits</button></div>
+</dialog>
 <dialog id="editor"><form id="tags"><h2>Edit details</h2>
-<div class="coverTools"><div class="cover" id="editPreview">?</div><button id="changeCover" type="button">Change cover</button></div>
+<div class="coverTools"><div class="cover" id="editPreview">?</div><button id="changeCover" type="button">Change cover</button><button id="openCuts" type="button">Cuts &amp; loops</button></div>
 <label>Title<input name="title" required maxlength="250"></label>
 <label>Artist<input name="artist" maxlength="250"></label>
 <label>Year<input name="year" inputmode="numeric" pattern="[0-9]{1,4}"></label>

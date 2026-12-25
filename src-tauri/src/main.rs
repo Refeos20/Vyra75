@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 #![forbid(unsafe_code)]
 
+mod arrange;
 mod audio;
 mod contour;
 mod dsp;
@@ -194,6 +195,10 @@ fn main() {
             stats::statistics,
             spectrum::spectrum,
             tempo::analyze_bpm,
+            arrange::edit_ranges,
+            arrange::save_ranges,
+            arrange::waveform,
+            arrange::audition,
             contour::contour,
             timegrid::timegrid,
             playlists::playlists,

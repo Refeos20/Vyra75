@@ -184,6 +184,7 @@ pub struct Status {
 }
 
 pub enum Action {
+    Audition(Library, Option<i64>, Vec<crate::arrange::Region>, u64, u64),
     Control(Library, Control),
     Load(Library, i64, Vec<i64>),
     Repeat(Repeat),
@@ -244,6 +245,7 @@ impl Player {
 
 #[derive(Default)]
 struct Session {
+    preview: Option<Sink>,
     grid: Arc<crate::tempo::Grid>,
     grid_id: Option<i64>,
     rate: Arc<Rate>,
@@ -404,7 +406,10 @@ impl Session {
             .as_ref()
             .ok_or("Select a playable track")?
             .audio(id);
-        let source = Decoder::try_from(File::open(&path)?)?;
+        let regions =
+            crate::arrange::read(&self.library.as_ref().ok_or("Missing library")?.db()?, id)?;
+        let source =
+            crate::arrange::Arrangement::new(Decoder::try_from(File::open(&path)?)?, &regions)?;
         self.duration = source.total_duration().unwrap_or_default().as_secs_f32();
         let release = 1.0 / (0.08 * source.sample_rate() as f32);
         if self.mixer.is_none() {
@@ -456,6 +461,40 @@ impl Session {
 
     fn apply(&mut self, action: Action, levels: &Arc<Levels>) -> Result<Status> {
         match action {
+            Action::Audition(lib, id, regions, start, end) => {
+                if let Some(old) = self.preview.take() {
+                    old.stop()
+                }
+                if let Some(id) = id {
+                    if self.running {
+                        return Err("Pause playback to preview edits.".into());
+                    }
+                    if start >= end {
+                        return Err("Choose a preview range.".into());
+                    }
+                    let mut source = crate::arrange::Arrangement::new(
+                        Decoder::try_from(File::open(lib.audio(id))?)?,
+                        &regions,
+                    )?;
+                    if start > 0 {
+                        source.try_seek(Duration::from_millis(start))?
+                    }
+                    if self.mixer.is_none() {
+                        let stream = OutputStreamBuilder::open_default_stream()?;
+                        self.mixer = Some(stream.mixer().clone());
+                        self.stream = Some(stream)
+                    }
+                    let sink = Sink::connect_new(self.mixer.as_ref().ok_or("No audio output")?);
+                    sink.set_volume(
+                        (levels.0.load(Ordering::Relaxed) & 65535).min(100) as f32 / 100.,
+                    );
+                    sink.append(source.take_duration(Duration::from_millis(end - start)));
+                    self.preview = Some(sink);
+                } else if self.sink.is_none() {
+                    self.mixer = None;
+                    self.stream = None
+                }
+            }
             Action::Control(lib, cmd) => {
                 self.library = Some(lib);
                 self.control(cmd, levels)?;
