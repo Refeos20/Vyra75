@@ -1,6 +1,7 @@
 import "./theme.js";
 import "./stars.js";
 import { arrange } from "./arrange.js";
+import { bannerPicker, bindBanner } from "./banners.js";
 import { chooseCover, dropCover } from "./crop.js";
 import { grip } from "./drag.js";
 import { progress } from "./lab.js";
@@ -296,6 +297,7 @@ get("changeCover").onclick = async () => {
 	displayCover(new Uint8Array(draft).buffer);
 };
 
+const songImage = bannerPicker("song");
 function add(t: Track) {
 	register(t);
 	library.set(t.id, t);
@@ -307,6 +309,7 @@ function add(t: Track) {
 	button.onclick = () => select(t);
 	edit.onclick = () => {
 		editing = t;
+		songImage.open(t.id, t.tags.title, t.banner);
 		input("customMix").checked = !!t.mix;
 		input("trackBoost").checked = (t.mix?.[0] ?? defaults.volume) > 100;
 		input("trackVol").max = input("trackBoost").checked ? "500" : "100";
@@ -327,6 +330,7 @@ function add(t: Track) {
 	);
 	rowActions(t, row);
 	list.append(row);
+	bindBanner(row, "song", t.id, t.banner);
 	render(t);
 	get("count").textContent = `${++count} ${count === 1 ? "track" : "tracks"}`;
 }
@@ -340,7 +344,18 @@ form.onsubmit = async (e) => {
 		const songMix: Track["mix"] = input("customMix").checked
 			? [input("trackVol").valueAsNumber, input("trackPan").valueAsNumber]
 			: null;
-		await invoke("edit", { id: t.id, tags, cover: draft, mix: songMix });
+		const banner = songImage.value();
+		await invoke("edit", {
+			id: t.id,
+			tags,
+			cover: draft,
+			mix: songMix,
+			banner,
+		});
+		if (banner !== undefined) {
+			t.banner = !!banner.length;
+			bindBanner(get(`row${t.id}`), "song", t.id, t.banner);
+		}
 		t.mix = songMix;
 		if (t === selected) displayMix();
 		if (draft !== undefined) t.cover = draft.length > 0;

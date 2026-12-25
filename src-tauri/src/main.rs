@@ -64,6 +64,24 @@ fn artwork(library: State<Library>, id: i64) -> Result<tauri::ipc::Response, Str
 }
 
 #[tauri::command]
+async fn banner(
+    library: State<'_, Library>,
+    playlist: bool,
+    id: i64,
+) -> Result<tauri::ipc::Response, String> {
+    let sql = if playlist {
+        "SELECT banner FROM playlists WHERE id=?"
+    } else {
+        "SELECT banner FROM tracks WHERE id=?"
+    };
+    let data: Vec<u8> = library
+        .db()
+        .map_err(message)?
+        .query_row(sql, [id], |row| row.get(0))
+        .map_err(message)?;
+    Ok(tauri::ipc::Response::new(data))
+}
+#[tauri::command]
 fn edit(
     player: State<Player>,
     mix: Option<[i16; 2]>,
@@ -196,6 +214,7 @@ fn main() {
             import,
             list,
             artwork,
+            banner,
             edit,
             mix,
             control,

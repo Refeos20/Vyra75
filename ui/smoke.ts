@@ -126,6 +126,14 @@ export async function inspectControls(expected: number) {
 			"Zoom without editing",
 		);
 		find("cancelCuts").click();
+		find("songBanner").click();
+		requireState(
+			visible("preview") &&
+				(find("preview") as HTMLCanvasElement).width === 1080,
+			"Song banner preview",
+		);
+		find("cancel").click();
+		await new Promise((r) => setTimeout(r, 40));
 		find("changeCover").click();
 		requireState(
 			visible("preview") && find("skip").textContent === "Remove cover",
@@ -224,6 +232,12 @@ export async function inspectControls(expected: number) {
 			find("members").querySelectorAll("input").length === expected,
 		"New playlist form failed",
 	);
+	find("playlistBanner").click();
+	requireState(
+		visible("preview") && (find("preview") as HTMLCanvasElement).height === 180,
+		"Playlist banner preview",
+	);
+	find("cancel").click();
 	find("cancelPlaylist").click();
 	find("contourTab").click();
 	const ids = Array.from(document.querySelectorAll("[id]"), (el) => el.id);
@@ -348,6 +362,9 @@ async function inspectConversion() {
 	canvas.width = 160;
 	canvas.height = 90;
 	const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
+	// The recorder can capture immediately, before the first timer tick.
+	ctx.fillStyle = "#3010ff";
+	ctx.fillRect(0, 0, 160, 90);
 	const stream = canvas.captureStream(12);
 	const recorder = new MediaRecorder(stream, {
 		mimeType: "video/webm;codecs=vp8",

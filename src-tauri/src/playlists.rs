@@ -10,6 +10,10 @@ pub struct Playlist {
     name: String,
     color: String,
     tracks: Vec<i64>,
+    #[serde(default)]
+    banner: bool,
+    #[serde(skip_serializing, default)]
+    image: Option<Vec<u8>>,
 }
 
 pub fn setup(db: &Connection) -> rusqlite::Result<()> {
@@ -47,7 +51,7 @@ pub fn setup(db: &Connection) -> rusqlite::Result<()> {
 }
 
 fn read_all(db: &Connection) -> rusqlite::Result<Vec<Playlist>> {
-    let mut stmt=db.prepare("SELECT p.id,p.name,p.color,m.track FROM playlists p LEFT JOIN membership m ON p.id=m.playlist ORDER BY p.id,m.ordinal IS NULL,m.ordinal,m.track")?;
+    let mut stmt=db.prepare("SELECT p.id,p.name,p.color,m.track,p.banner IS NOT NULL FROM playlists p LEFT JOIN membership m ON p.id=m.playlist ORDER BY p.id,m.ordinal IS NULL,m.ordinal,m.track")?;
     let mut rows = stmt.query([])?;
     let mut result = Vec::<Playlist>::new();
     while let Some(row) = rows.next()? {
@@ -58,6 +62,8 @@ fn read_all(db: &Connection) -> rusqlite::Result<Vec<Playlist>> {
                 name: row.get(1)?,
                 color: row.get(2)?,
                 tracks: vec![],
+                banner: row.get(4)?,
+                image: None,
             });
         }
         if let (Some(p), Some(track)) = (result.last_mut(), row.get::<_, Option<i64>>(3)?) {
@@ -103,6 +109,14 @@ fn save(db: &mut Connection, p: Playlist) -> crate::library::Result<i64> {
         )?;
         tx.last_insert_rowid()
     };
+    if let Some(data) = p.image {
+        let image = (!data.is_empty()).then_some(data);
+        Library::validate_cover(&image)?;
+        tx.execute(
+            "UPDATE playlists SET banner=? WHERE id=?",
+            params![image, id],
+        )?;
+    }
     {
         let mut stmt =
             tx.prepare("INSERT OR IGNORE INTO membership(playlist,track,ordinal) VALUES(?,?,?)")?;
@@ -183,9 +197,14 @@ mod tests {
             id,
             name: name.into(),
             color: "#be81ff".into(),
+            banner: false,
+            image: None,
             tracks,
         };
-        let id = save(&mut db, make(None, "Night", vec![1, 1, 2]))?;
+        let mut night = make(None, "Night", vec![1, 1, 2]);
+        night.image = Some(vec![255, 216, 255, 217]);
+        let id = save(&mut db, night)?;
+        assert!(read_all(&db)?[0].banner);
         save(&mut db, make(None, "Dream", vec![1]))?;
         assert!(save(&mut db, make(None, "all songs", vec![])).is_err());
         assert!(save(&mut db, make(Some(id), "Failed", vec![99])).is_err());
@@ -194,6 +213,7 @@ mod tests {
         setup(&db)?;
         let lists = read_all(&db)?;
         assert_eq!(lists[0].name, "Dawn");
+        assert!(lists[0].banner);
         assert_eq!(lists[0].tracks, [2]);
         db.execute("DELETE FROM playlists WHERE id=?", [id])?;
         assert_eq!(read_all(&db)?[0].tracks, [1]);

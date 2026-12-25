@@ -1,4 +1,13 @@
-type Playlist = { id: number; name: string; color: string; tracks: number[] };
+import { bannerPicker, bindBanner } from "./banners.js";
+
+const picker = bannerPicker("playlist");
+type Playlist = {
+	banner: boolean;
+	id: number;
+	name: string;
+	color: string;
+	tracks: number[];
+};
 type Track = { id: number; tags: { title: string; artist: string } };
 const get = <T extends HTMLElement = HTMLElement>(id: string) =>
 	document.getElementById(id) as T;
@@ -69,6 +78,9 @@ function show(list?: Playlist) {
 	get("count").textContent = countText(count);
 	get("manage").hidden = !list;
 	get("panel").style.setProperty("--playlist", list?.color ?? "var(--accent)");
+	for (const node of Array.from(menu.children))
+		bindBanner(node as HTMLElement, "playlist", 0, false);
+	bindBanner(toggle, "playlist", list?.id ?? 0, !!list?.banner);
 	menu.replaceChildren();
 	for (const item of [undefined, ...lists]) {
 		const option = document.createElement("button");
@@ -86,6 +98,7 @@ function show(list?: Playlist) {
 			toggle.focus();
 		};
 		menu.append(option);
+		if (item?.banner) bindBanner(option, "playlist", item.id, true);
 	}
 }
 export async function restore() {
@@ -125,6 +138,10 @@ menu.onkeydown = (e) => {
 };
 function edit(p?: Playlist) {
 	editing = p;
+	picker.open(p?.id ?? 0, p?.name ?? "New playlist", !!p?.banner);
+	title.oninput = () => {
+		get("playlistPreview").textContent = title.value || "New playlist";
+	};
 	get("playlistTitle").textContent = p ? "Edit playlist" : "New playlist";
 	get("savePlaylist").textContent = p ? "Save changes" : "Create playlist";
 	get("removePlaylist").hidden = !p;
@@ -172,8 +189,15 @@ get<HTMLFormElement>("playlistForm").onsubmit = async (e) => {
 	const button = get<HTMLButtonElement>("savePlaylist");
 	button.disabled = true;
 	try {
-		const id = await invoke<number>("save_playlist", { playlist });
-		const updated = { ...playlist, id };
+		const image = picker.value();
+		const id = await invoke<number>("save_playlist", {
+			playlist: { ...playlist, image },
+		});
+		const updated = {
+			...playlist,
+			id,
+			banner: image === undefined ? !!editing?.banner : image.length > 0,
+		};
 		lists = editing
 			? lists.map((p) => (p.id === id ? updated : p))
 			: [...lists, updated];

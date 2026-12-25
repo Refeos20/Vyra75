@@ -7,15 +7,17 @@ export function bounds(
 	zoom: number,
 	x: number,
 	y: number,
+	targetW = 512,
+	targetH = 512,
 ) {
-	const scale = (512 * zoom) / Math.min(width, height);
+	const scale = zoom * Math.max(targetW / width, targetH / height);
 	const w = width * scale,
 		h = height * scale;
 	return {
 		w,
 		h,
-		x: Math.min(0, Math.max(512 - w, x)),
-		y: Math.min(0, Math.max(512 - h, y)),
+		x: Math.min(0, Math.max(targetW - w, x)),
+		y: Math.min(0, Math.max(targetH - h, y)),
 	};
 }
 

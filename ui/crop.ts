@@ -14,15 +14,23 @@ let bitmap: ImageBitmap | undefined,
 	request = 0;
 function draw() {
 	ctx.fillStyle = getComputedStyle(dialog).backgroundColor;
-	ctx.fillRect(0, 0, 512, 512);
+	ctx.fillRect(0, 0, canvas.width, canvas.height);
 	if (!bitmap) {
 		ctx.fillStyle = "#bbb";
 		ctx.font = "bold 130px Segoe UI";
 		ctx.textAlign = "center";
-		ctx.fillText("?", 256, 300);
+		ctx.fillText("?", canvas.width / 2, canvas.height / 2 + 44);
 		return;
 	}
-	const box = bounds(bitmap.width, bitmap.height, zoom.valueAsNumber, x, y);
+	const box = bounds(
+		bitmap.width,
+		bitmap.height,
+		zoom.valueAsNumber,
+		x,
+		y,
+		canvas.width,
+		canvas.height,
+	);
 	x = box.x;
 	y = box.y;
 	ctx.drawImage(bitmap, x, y, box.w, box.h);
@@ -36,7 +44,7 @@ canvas.onpointerdown = (e) => {
 };
 canvas.onpointermove = (e) => {
 	if (!bitmap || !canvas.hasPointerCapture(e.pointerId)) return;
-	const scale = 512 / canvas.clientWidth;
+	const scale = canvas.width / canvas.clientWidth;
 	x += (e.clientX - px) * scale;
 	y += (e.clientY - py) * scale;
 	px = e.clientX;
@@ -46,8 +54,8 @@ canvas.onpointermove = (e) => {
 let previous = 1;
 zoom.oninput = () => {
 	const ratio = zoom.valueAsNumber / previous;
-	x = 256 + (x - 256) * ratio;
-	y = 256 + (y - 256) * ratio;
+	x = canvas.width / 2 + (x - canvas.width / 2) * ratio;
+	y = canvas.height / 2 + (y - canvas.height / 2) * ratio;
 	previous = zoom.valueAsNumber;
 	draw();
 };
@@ -86,9 +94,12 @@ async function loadImage(source: Promise<Blob>) {
 		zoom.value = "1";
 		zoom.disabled = false;
 		use.disabled = false;
-		const scale = 256 / Math.min(next.width, next.height);
-		x = 256 - next.width * scale;
-		y = 256 - next.height * scale;
+		const scale = Math.max(
+			canvas.width / next.width,
+			canvas.height / next.height,
+		);
+		x = (canvas.width - next.width * scale) / 2;
+		y = (canvas.height - next.height * scale) / 2;
 		get("problem").textContent = "Drag to reposition";
 		draw();
 	} catch (e) {
@@ -98,8 +109,14 @@ async function loadImage(source: Promise<Blob>) {
 get("cancel").onclick = () => dialog.close("");
 get("skip").onclick = () => dialog.close("skip");
 use.onclick = () => dialog.close("use");
-export function chooseCover(name: string, editing = false) {
-	get("skip").textContent = editing ? "Remove cover" : "Skip cover";
+export function chooseCover(name: string, editing = false, aspect = 1) {
+	canvas.width = aspect === 1 ? 512 : 1080;
+	canvas.height = canvas.width / aspect;
+	dialog.classList.toggle("wide", aspect !== 1);
+	get("cropTitle").textContent = aspect === 1 ? "Cover art" : "Banner";
+	use.textContent = aspect === 1 ? "Use cover" : "Use banner";
+	get("skip").textContent =
+		aspect !== 1 ? "Remove banner" : editing ? "Remove cover" : "Skip cover";
 	get("filename").textContent = name;
 	get("problem").textContent = "";
 	file.value = "";
