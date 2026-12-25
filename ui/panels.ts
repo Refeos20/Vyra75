@@ -1,3 +1,5 @@
+import { visualContrast } from "./main.js";
+
 const get = <T extends HTMLElement = HTMLElement>(id: string) =>
 	document.getElementById(id) as T;
 const input = (id: string) => get<HTMLInputElement>(id);
@@ -54,24 +56,25 @@ const ctx = wave.getContext("2d") as CanvasRenderingContext2D;
 const mode = get<HTMLSelectElement>("waveMode");
 const strength = input("strength");
 const readings = new Float32Array(84);
+const heights = new Float32Array(readings.length);
 let head = 0;
 mode.value =
 	localStorage.getItem("waveMode") === "ground" ? "ground" : "center";
-strength.value = localStorage.getItem("strength") ?? "100";
+strength.value = localStorage.getItem("strength") ?? "50";
 let color = "";
 function draw() {
 	const { width: w, height: h } = wave;
 	const step = w / 42,
 		margin = step * 0.14;
-	const power = strength.valueAsNumber / 100;
+	visualContrast(readings, strength.valueAsNumber, heights);
 	const ground = mode.value === "ground";
 	ctx.clearRect(0, 0, w, h);
 	ctx.fillStyle = color;
 	ctx.beginPath();
 	for (let i = 0; i < 42; i++) {
 		const j = (head + i * 2) % 84;
-		const l = Math.min(1, Math.sqrt(readings[j]) * power);
-		const r = Math.min(1, Math.sqrt(readings[j + 1]) * power);
+		const l = heights[j];
+		const r = heights[j + 1];
 		const top = ground
 			? (h - 5) * (1 - Math.max(l, r))
 			: ((h - 5) * (1 - l)) / 2;
@@ -150,6 +153,7 @@ dir.value = localStorage.getItem("direction") || "down";
 input("fade").checked = localStorage.getItem("fade") === "true";
 export type Command = {
 	kind: string;
+	tenths?: number;
 	id?: number;
 	index?: number;
 	direction?: string;
@@ -204,3 +208,37 @@ export function syncPanel(running: boolean, ids: number[]) {
 		list.append(row);
 	});
 }
+
+const rate = input("rate");
+let queuedRate = 10;
+let sendingRate = false;
+async function updateRate() {
+	queuedRate = Math.round(rate.valueAsNumber * 10);
+	get("rateText").textContent = `${(queuedRate / 10).toFixed(1)}×`;
+	rate.setAttribute("aria-valuetext", get("rateText").textContent ?? "");
+	if (sendingRate) return;
+	sendingRate = true;
+	try {
+		let sent: number;
+		do {
+			sent = queuedRate;
+			await send({ kind: "speed", tenths: sent });
+		} while (sent !== queuedRate);
+	} finally {
+		sendingRate = false;
+	}
+}
+rate.value = "1";
+rate.oninput = updateRate;
+get("normalRate").onclick = () => {
+	rate.value = "1";
+	updateRate();
+};
+get("slower").onclick = () => {
+	rate.stepDown();
+	updateRate();
+};
+get("faster").onclick = () => {
+	rate.stepUp();
+	updateRate();
+};

@@ -54,7 +54,33 @@ impl Levels {
     }
 }
 
+// Measure short-window energy so isolated peaks and a sustained loud
+// passage produce different readings even when both hit the limiter.
+#[derive(Default)]
+struct Envelope {
+    squares: [f32; 2],
+    frames: u16,
+}
+impl Envelope {
+    fn push(&mut self, levels: &Levels, l: f32, r: f32) {
+        if !levels.1.load(Ordering::Relaxed) {
+            return;
+        }
+        self.squares[0] += l * l;
+        self.squares[1] += r * r;
+        self.frames += 1;
+        if self.frames == 256 {
+            levels.record(
+                (self.squares[0] / 256.0).sqrt(),
+                (self.squares[1] / 256.0).sqrt(),
+            );
+            *self = Self::default()
+        }
+    }
+}
+
 struct Stereo<S> {
+    envelope: Envelope,
     source: Frames<S>,
     levels: Arc<Levels>,
     right: Option<f32>,
@@ -72,7 +98,7 @@ impl<S: Source> Iterator for Stereo<S> {
         let (l, r) = self
             .levels
             .frame(left, right, &mut self.limit, self.release);
-        self.levels.record(l, r);
+        self.envelope.push(&self.levels, l, r);
         self.right = Some(r);
         Some(l)
     }
@@ -92,6 +118,7 @@ impl<S: Source> Source for Stereo<S> {
     }
     fn try_seek(&mut self, pos: Duration) -> std::result::Result<(), rodio::source::SeekError> {
         self.source.seek(pos)?;
+        self.envelope = Envelope::default();
         self.right = None;
         self.limit = 1.0;
         Ok(())
@@ -320,6 +347,7 @@ impl Session {
         let source = Frames::new(source, self.rate.clone());
         self.clock = source.clock.clone();
         sink.append(Stereo {
+            envelope: Envelope::default(),
             source,
             levels: levels.clone(),
             right: None,
@@ -451,6 +479,16 @@ mod tests {
         drop(output);
         std::fs::remove_dir_all(dir)?;
         Ok(())
+    }
+    #[test]
+    fn visual_energy_distinguishes_equal_peaks() {
+        let levels = Levels::default();
+        levels.meter(true);
+        let mut envelope = Envelope::default();
+        for i in 0..256 {
+            envelope.push(&levels, 1.0, if i == 0 { 1.0 } else { 0.0 });
+        }
+        assert_eq!(levels.meter(false), [1.0, 0.0625]);
     }
     #[test]
     fn fade_and_meter() {

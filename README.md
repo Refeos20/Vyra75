@@ -31,7 +31,7 @@ On this workstation, Visual Studio 2019 produced an intermittent LNK1000 error. 
 
 If Git flags the sandbox-created repository owner, use `git -c safe.directory=D:/Vyra75 status` in this checkout. This applies only to that command.
 
-The integrated development build passed TypeScript, Biome, rustfmt, Clippy, two frontend tests and eleven Rust tests. A startup check confirmed SQLite initialization. Desktop interaction and listening checks in PLAN.md remain manual.
+The integrated development build passed TypeScript, Biome, rustfmt, Clippy, three frontend tests and fourteen Rust tests. A startup check confirmed SQLite initialization. Desktop interaction and listening checks in PLAN.md remain manual.
 
 ## Window startup check
 
@@ -66,6 +66,8 @@ Use **+** on a song to put it in the session queue. Queued songs play in inserti
 
 Drag the title, cover, empty space or dotted handle on a song. The row follows the pointer while nearby rows slide aside. A short click still selects the track. For keyboard ordering, focus the handle and press ↑ or ↓. All songs and each custom playlist save their own order. A trash button opens a confirmation before removing the managed audio, cover, metadata and playlist entries. To keep the song in the library, uncheck it in the playlist editor instead.
 
-The right panel opens on the stereo visualizer. Choose **Center** for left and right peaks around the middle, or **Ground** for bars rising from the bottom. **Power** controls visual response from 10% to 250% without changing audio volume. Both settings persist locally. **Playback** lets you move down (default), move up, or stop after each song. Optional crossfade overlaps tracks for up to one second, shortened for short tracks and skipped when duration is unknown.
+The right panel opens on the stereo visualizer. Choose **Center** for left and right levels around the middle, or **Ground** for bars rising from the bottom. **Power** controls bar contrast from 0% to 100%. Low settings keep active bars near the middle. Higher settings exaggerate differences in recent sound energy. Silence stays flat and playback volume stays unchanged. Both settings persist locally. **Playback** lets you move down (default), move up, or stop after each song. Optional crossfade overlaps tracks for up to one second, shortened for short tracks and skipped when duration is unknown.
+
+The second row starts with **Speed**. Adjust playback live from 0.1× to 10.0× in 0.1× steps. Pitch changes with speed. The rate applies across songs until reset or restart. The playhead shows your position in the original audio.
 
 **Effects** in the top bar saves individual display preferences locally. Turning off Animations stops galaxy rotation, twinkling and level-history animation. Turning off Galaxy background hides the entire star field. The visualizer stops sampling whenever hidden. The background runs at a capped rate, slows down when unfocused and stops when the document is hidden. Playback and queue transitions stay on the native worker.

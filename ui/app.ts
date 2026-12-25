@@ -23,6 +23,9 @@ type Status = {
 	id?: number;
 	failure?: string;
 };
+window.addEventListener("contextmenu", (event) => event.preventDefault(), {
+	capture: true,
+});
 const library = new Map<number, Track>();
 declare global {
 	interface Window {
@@ -502,6 +505,7 @@ async function checkRender() {
 		"visualTab",
 		"queueTab",
 		"settingsTab",
+		"speedTab",
 		"list",
 		"volume",
 		"pan",

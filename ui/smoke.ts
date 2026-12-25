@@ -44,7 +44,7 @@ export async function inspectControls(expected: number) {
 	const strength = power.value;
 	power.value = "155";
 	power.dispatchEvent(new Event("input"));
-	requireState(find("strengthText").textContent === "155%", "Visualizer power");
+	requireState(find("strengthText").textContent === "100%", "Visualizer power");
 	power.value = strength;
 	power.dispatchEvent(new Event("input"));
 	find("options").click();
@@ -59,6 +59,30 @@ export async function inspectControls(expected: number) {
 		visible("direction") && visible("fade") && !visible("visual"),
 		"Playback panel",
 	);
+	const context = new MouseEvent("contextmenu", {
+		bubbles: true,
+		cancelable: true,
+	});
+	find("settings").dispatchEvent(context);
+	requireState(context.defaultPrevented, "Browser context menu");
+	requireState(
+		find("speedTab").getBoundingClientRect().top >
+			find("settingsTab").getBoundingClientRect().top,
+		"Speed row",
+	);
+	find("speedTab").click();
+	const speed = find("rate") as HTMLInputElement;
+	requireState(
+		visible("speed") &&
+			speed.valueAsNumber === 1 &&
+			speed.min === "0.1" &&
+			speed.max === "10",
+		"Speed range",
+	);
+	find("slower").click();
+	requireState(find("rateText").textContent === "0.9×", "Speed change");
+	find("normalRate").click();
+	requireState(find("rateText").textContent === "1.0×", "Speed reset");
 	find("queueTab").click();
 	requireState(visible("queue"), "Queue panel");
 	if (expected) {
@@ -174,6 +198,8 @@ export async function inspectControls(expected: number) {
 		repeat: true,
 		cover: expected > 0,
 		visual: true,
+		speed: true,
+		contextMenu: false,
 		art: art.naturalWidth,
 		hue: true,
 		playlist: true,

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bounds, time } from "../dist/main.js";
+import { bounds, time, visualContrast } from "../dist/main.js";
 
 test("playback clock", () => assert.equal(time(125.8), "2:05"));
 test("square crop stays filled at zoom and pan extremes", () => {
@@ -19,4 +19,21 @@ test("square crop stays filled at zoom and pan extremes", () => {
 						box.y + box.h >= 512,
 				);
 			}
+});
+
+test("power widens differences around a stable midpoint in both channels", () => {
+	const samples = Float32Array.from([0.49, 0.49, 0.5625, 0.5625, 0.64, 0.64]);
+	const result = new Float32Array(samples.length);
+	visualContrast(samples, 0, result);
+	assert.ok(result[4] - result[0] < 0.1);
+	const middle = result[2];
+	visualContrast(samples, 100, result);
+	assert.ok(result[4] - result[0] > 0.9);
+	assert.ok(Math.abs(result[2] - middle) < 0.001);
+	const max = result.slice();
+	visualContrast(samples, 250, result);
+	assert.deepEqual(result, max);
+	samples.fill(0);
+	visualContrast(samples, 100, result);
+	assert.ok(result.every((v) => v === 0));
 });
