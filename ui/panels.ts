@@ -71,18 +71,49 @@ const readings = new Float32Array(84);
 const heights = new Float32Array(readings.length);
 let head = 0;
 const bands = new Float32Array(42);
-mode.value =
-	localStorage.getItem("waveMode") === "ground" ? "ground" : "center";
+mode.value = localStorage.getItem("waveMode") ?? "center";
+if (!mode.value) mode.value = "center";
 strength.value = localStorage.getItem("strength") ?? "50";
 let color = "";
 function draw() {
+	const radial = mode.value === "circle";
+	if (radial !== wave.classList.contains("radial")) {
+		wave.classList.toggle("radial", radial);
+		wave.width = radial ? 512 : 720;
+		wave.height = radial ? 512 : 150;
+	}
+	wave.setAttribute(
+		"aria-label",
+		mode.value === "center"
+			? "Stereo level history"
+			: `${mode.value} frequency spectrum`,
+	);
 	const { width: w, height: h } = wave;
 	const step = w / 42,
 		margin = step * 0.14;
 	visualContrast(readings, strength.valueAsNumber, heights);
-	const ground = mode.value === "ground";
+	const ground = mode.value !== "center";
 	ctx.clearRect(0, 0, w, h);
 	ctx.fillStyle = color;
+	if (radial) {
+		ctx.save();
+		ctx.translate(256, 256);
+		ctx.strokeStyle = color;
+		ctx.lineWidth = 4;
+		ctx.beginPath();
+		ctx.arc(0, 0, 109, 0, 2 * Math.PI);
+		ctx.stroke();
+		ctx.beginPath();
+		for (let i = 0; i < 42; i++) {
+			const size =
+				9 + 115 * Math.min(1, bands[i] * (0.35 + strength.valueAsNumber / 60));
+			ctx.roundRect(-5, -119 - size, 10, size, 5);
+			ctx.rotate(Math.PI / 21);
+		}
+		ctx.fill();
+		ctx.restore();
+		return;
+	}
 	ctx.beginPath();
 	for (let i = 0; i < 42; i++) {
 		const j = (head + i * 2) % 84;
@@ -93,7 +124,13 @@ function draw() {
 				(1 - Math.min(1, bands[i] * (0.35 + strength.valueAsNumber / 60)))
 			: ((h - 5) * (1 - l)) / 2;
 		const bottom = ground ? h : (h + 5) / 2 + (r * (h - 5)) / 2;
-		ctx.roundRect(step * i + margin, top, step - 2 * margin, bottom - top, 5);
+		ctx.roundRect(
+			step * i + margin,
+			mode.value === "ceiling" ? 0 : top,
+			step - 2 * margin,
+			bottom - top,
+			5,
+		);
 	}
 	ctx.fill();
 }
@@ -110,7 +147,7 @@ strength.onchange = () => localStorage.setItem("strength", strength.value);
 mode.oninput = () => {
 	readings.fill(0);
 	bands.fill(0);
-	void invoke(mode.value === "ground" ? "meter" : "spectrum", {
+	void invoke(mode.value !== "center" ? "meter" : "spectrum", {
 		enabled: false,
 	}).catch(console.error);
 	draw();
@@ -130,7 +167,7 @@ async function sample() {
 	sampling = true;
 	try {
 		const eq = panel === "contour";
-		const ground = eq || mode.value === "ground";
+		const ground = eq || mode.value !== "center";
 		const data = await invoke<number[]>(ground ? "spectrum" : "meter", {
 			enabled: true,
 		});
@@ -138,7 +175,7 @@ async function sample() {
 			if (panel === "contour" && timer !== undefined) analyzer(data);
 			return;
 		}
-		if (ground !== (mode.value === "ground")) return;
+		if (ground !== (mode.value !== "center")) return;
 		if (timer !== undefined) {
 			if (ground) {
 				for (let i = 0; i < 42; i++) {

@@ -91,7 +91,7 @@
 <div class="rateLine"><small>−12</small><input type="range" min="-12" max="12" value="0" step="1" id="pitch" disabled><small>+12</small></div>
 <div class="rateLine"><label><input id="linked" type="checkbox" checked> Lock to speed</label><button id="resetPitch" type="button" disabled>Reset</button></div>
 </section>
-<section id="visual"><div class="toolHeading"><label for="waveMode">Visualizer</label><select id="waveMode" aria-label="Visualizer mode"><option value="center">Center</option><option value="ground">Ground</option></select><small id="live">Idle</small></div>
+<section id="visual"><div class="toolHeading"><label for="waveMode">Visualizer</label><select id="waveMode" aria-label="Visualizer mode"><option value="center">Center</option><option value="ground">Ground</option><option value="ceiling">Ceiling</option><option value="circle">Circle</option></select><small id="live">Idle</small></div>
 <canvas id="wave" role="img" aria-label="Stereo level history" width="720" height="150"></canvas>
 <label class="power" for="strength">Power<input type="range" min="0" max="100" step="1" id="strength" value="50" title="Low brings bars together. High emphasizes differences."><output id="strengthText">50%</output></label></section>
 <section hidden id="settings"><h2>Playback</h2><label>Play order<select id="direction"><option value="down">Down ↓</option><option value="up">Up ↑</option><option value="shuffle">Shuffle</option><option value="stop">Stop after song</option></select></label>
@@ -115,9 +115,9 @@
 <div class="bus"><h2 id="arrTitle">Cuts &amp; loops</h2><button type="button" id="cancelCuts">Close</button></div>
 <div class="bus"><b id="arrSong"></b><span id="arrDuration"></span></div>
 <canvas id="timeline" width="1200" height="210" aria-label="Original song waveform. Drag to select a range or adjust its edges."></canvas>
-<div class="bus"><small id="leftTime"></small><label>Zoom<input id="arrZoom" type="range" min="1" max="60" value="1"></label><small id="rightTime"></small></div>
-<input id="arrScroll" aria-label="Scroll waveform" type="range" min="0" max="1000" value="0" hidden>
-<small>Drag on the original waveform or enter m:ss.sss. Drag either edge to fine-tune.</small>
+<div class="bus"><small id="leftTime"></small><label>Zoom<input id="arrZoom" type="range" step="0.01" min="1" max="60" value="1"></label><small id="rightTime"></small></div>
+<input step="any" id="arrScroll" aria-label="Scroll waveform" type="range" min="0" max="1000" value="0" hidden>
+<small>Drag on the original waveform or enter m:ss.sss. Drag either edge to fine-tune. Wheel to zoom, middle-drag to pan.</small>
 <div class="bus bounds"><label>From<input id="fromTime" aria-label="Start time"></label><label>To<input id="toTime" aria-label="End time"></label>
 <label>Plays<input id="passes" type="number" min="2" max="99" value="2"></label></div>
 <div class="bus"><button type="button" id="cut">Cut selection</button><button type="button" id="repeatPart">Loop selection</button><button type="button" id="newRange">New selection</button></div>

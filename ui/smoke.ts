@@ -35,6 +35,15 @@ export async function inspectControls(expected: number) {
 	mode.value = "ground";
 	mode.dispatchEvent(new Event("input"));
 	requireState(pixel(148) > 0 && pixel(75) === 0, "Ground mode");
+	mode.value = "ceiling";
+	mode.dispatchEvent(new Event("input"));
+	requireState(pixel(1) > 0 && pixel(148) === 0, "Ceiling mode");
+	mode.value = "circle";
+	mode.dispatchEvent(new Event("input"));
+	requireState(
+		wave.width === wave.height && ctx.getImageData(256, 147, 1, 1).data[3] > 0,
+		"Circle mode",
+	);
 	mode.value = "center";
 	mode.dispatchEvent(new Event("input"));
 	requireState(pixel(75) > 0 && pixel(148) === 0, "Center mode");
@@ -101,6 +110,20 @@ export async function inspectControls(expected: number) {
 		requireState(
 			visible("timeline") && visible("saveRanges") && visible("listenJoin"),
 			"Song editor",
+		);
+		const timeline = find("timeline");
+		const box = timeline.getBoundingClientRect();
+		const initialSelection = (find("fromTime") as HTMLInputElement).value;
+		timeline.dispatchEvent(
+			new WheelEvent("wheel", {
+				deltaY: -120,
+				clientX: box.left + box.width / 2,
+			}),
+		);
+		requireState(
+			(find("arrZoom") as HTMLInputElement).valueAsNumber > 1 &&
+				(find("fromTime") as HTMLInputElement).value === initialSelection,
+			"Zoom without editing",
 		);
 		find("cancelCuts").click();
 		find("changeCover").click();

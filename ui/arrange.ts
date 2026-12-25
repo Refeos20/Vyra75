@@ -111,7 +111,45 @@ const timeAt = (e: PointerEvent) => {
 			width * Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)),
 	);
 };
+let panStart: { x: number; left: number; id: number } | undefined;
+canvas.onwheel = (e) => {
+	e.preventDefault();
+	if (panStart || !e.deltaY) return;
+	const rect = canvas.getBoundingClientRect();
+	const anchor = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+	const { left, width } = windowRange();
+	const factor = Math.exp(
+		-Math.max(-0.45, Math.min(0.45, e.deltaY * (e.deltaMode ? 0.08 : 0.002))),
+	);
+	zoom.value = String(zoom.valueAsNumber * factor);
+	const next = total / zoom.valueAsNumber;
+	scroll.hidden = zoom.valueAsNumber === 1;
+	scroll.value = String(
+		scroll.hidden
+			? 0
+			: (1000 * (left + anchor * (width - next))) / (total - next),
+	);
+	draw();
+};
+canvas.onauxclick = (e) => {
+	if (e.button === 1) e.preventDefault();
+};
+canvas.onlostpointercapture =
+	canvas.onpointercancel =
+	canvas.onpointerup =
+		() => {
+			panStart = undefined;
+			canvas.style.cursor = "";
+		};
 canvas.onpointerdown = (e) => {
+	if (e.button === 1) {
+		e.preventDefault();
+		panStart = { x: e.clientX, left: windowRange().left, id: e.pointerId };
+		canvas.setPointerCapture(e.pointerId);
+		canvas.style.cursor = "grabbing";
+		return;
+	}
+	if (e.button !== 0 || panStart) return;
 	const t = timeAt(e),
 		tol = (windowRange().width * 12) / canvas.clientWidth;
 	selection = Math.abs(t - a) <= tol ? b : Math.abs(t - b) <= tol ? a : t;
@@ -119,6 +157,19 @@ canvas.onpointerdown = (e) => {
 };
 canvas.onpointermove = (e) => {
 	if (!canvas.hasPointerCapture(e.pointerId)) return;
+	if (panStart) {
+		const { width } = windowRange();
+		if (e.pointerId === panStart.id && width < total) {
+			scroll.value = String(
+				(1000 *
+					(panStart.left -
+						((e.clientX - panStart.x) * width) / canvas.clientWidth)) /
+					(total - width),
+			);
+			draw();
+		}
+		return;
+	}
 	const t = timeAt(e);
 	if (Math.abs(t - selection) < 50) return;
 	a = Math.min(selection, t);
