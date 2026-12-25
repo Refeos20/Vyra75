@@ -298,6 +298,26 @@ export async function inspectControls(expected: number) {
 		"Stats missing",
 	);
 	find("closeStats").click();
+	find("visualTab").click();
+	const { dragTarget } = await import("./panels.js");
+	for (const path of ["example.GIF", "example.mp4"]) {
+		dragTarget("enter", [path]);
+		dragTarget("over");
+		requireState(
+			visible("clipStage") &&
+				getComputedStyle(find("clipStage")).outlineStyle === "dashed" &&
+				getComputedStyle(find("list")).outlineStyle !== "dashed",
+			"Clip target",
+		);
+		dragTarget("leave");
+		requireState(visible("visual") && !visible("clipStage"), "Restore panel");
+	}
+	dragTarget("enter", ["song.mp3"]);
+	requireState(
+		getComputedStyle(find("list")).outlineStyle === "dashed",
+		"Audio target",
+	);
+	dragTarget("leave");
 	find("clipTab").click();
 	requireState(visible("clipStage") && visible("pickClip"), "Loops panel");
 	const gifBytes = await inspectConversion();

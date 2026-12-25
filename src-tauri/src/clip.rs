@@ -7,15 +7,15 @@ use tauri::{
 };
 use tauri_plugin_dialog::DialogExt;
 
-const MAX_FILE: usize = 20 * 1024 * 1024;
-const MAX_GIF: usize = 8 * 1024 * 1024;
+const MAX_VIDEO: usize = 35 * 1024 * 1024;
+const MAX_GIF: usize = 50 * 1024 * 1024;
 type Result<T> = std::result::Result<T, String>;
 
 // Inspect frame blocks before handing a compressed animation to WebView2.
 fn check_gif(data: &[u8]) -> Result<()> {
     let bad = "Invalid or incomplete GIF";
     if data.len() > MAX_GIF {
-        return Err("GIF exceeds 8 MB.".into());
+        return Err("GIF exceeds 50 MB.".into());
     }
     if !data.starts_with(b"GIF89a") && !data.starts_with(b"GIF87a") {
         return Err(bad.into());
@@ -56,8 +56,8 @@ fn check_gif(data: &[u8]) -> Result<()> {
                 frames += 1;
                 duration += delay;
                 delay = 10;
-                if frames > 200 || duration > 1000 || frames * w * h > 16_000_000 {
-                    return Err("GIF too long or complex. Use up to 10 seconds, 200 frames and 16 megapixels total.".into());
+                if duration > 2500 {
+                    return Err("Choose a GIF up to 25 seconds.".into());
                 }
                 i += 10 + table(*data.get(i + 9).ok_or(bad)?);
                 if !(2..=8).contains(data.get(i).ok_or(bad)?) {
@@ -75,6 +75,15 @@ fn check_gif(data: &[u8]) -> Result<()> {
             }
         }
     }
+}
+fn check_size(is_gif: bool, len: u64) -> Result<()> {
+    if is_gif && len > MAX_GIF as u64 {
+        return Err("GIF exceeds 50 MB.".into());
+    }
+    if !is_gif && len > MAX_VIDEO as u64 {
+        return Err("Video exceeds 35 MB.".into());
+    }
+    Ok(())
 }
 #[tauri::command]
 pub async fn pick_clip(
@@ -99,18 +108,23 @@ pub async fn pick_clip(
         file.into_path().map_err(message)?
     };
     tauri::async_runtime::spawn_blocking(move || {
-        let file = std::fs::File::open(path).map_err(message)?;
+        let mut file = std::fs::File::open(path).map_err(message)?;
         let meta = file.metadata().map_err(message)?;
-        if !meta.is_file() || meta.len() > MAX_FILE as u64 {
-            return Err("Choose a local file up to 20 MB.".into());
+        if !meta.is_file() {
+            return Err("Choose a local file.".into());
         }
+        let mut header = [0; 3];
+        file.read_exact(&mut header)
+            .map_err(|_| "Empty or incomplete clip.")?;
+        let gif = &header == b"GIF";
+        check_size(gif, meta.len())?;
+        let limit = if gif { MAX_GIF } else { MAX_VIDEO };
         let mut bytes = Vec::with_capacity(meta.len() as usize);
-        file.take(MAX_FILE as u64 + 1)
+        bytes.extend_from_slice(&header);
+        file.take((limit + 1 - header.len()) as u64)
             .read_to_end(&mut bytes)
             .map_err(message)?;
-        if bytes.len() > MAX_FILE {
-            return Err("Video exceeds 20 MB.".into());
-        }
+        check_size(gif, bytes.len() as u64)?;
         if bytes.starts_with(b"GIF") {
             check_gif(&bytes)?
         } else if !bytes.starts_with(&[0x1a, 0x45, 0xdf, 0xa3]) && bytes.get(4..8) != Some(b"ftyp")
@@ -167,6 +181,26 @@ pub async fn load_clip(library: State<'_, Library>) -> Result<Response> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn independent_limits() {
+        for (gif, mb) in [(true, 50), (false, 35)] {
+            let limit = mb * 1024 * 1024;
+            assert!(check_size(gif, limit).is_ok());
+            assert!(check_size(gif, limit + 1).is_err());
+        }
+    }
+    #[test]
+    fn accepts_25_seconds_of_frames() {
+        let mut gif = b"GIF89a\x68\x01\x68\x01\x80\x00\x00\x00\x00\x00\xff\xff\xff".to_vec();
+        let frame=b"\x21\xf9\x04\x00\x0a\x00\x00\x00\x2c\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02\x44\x01\x00";
+        for _ in 0..250 {
+            gif.extend_from_slice(frame)
+        }
+        gif.push(0x3b);
+        assert!(check_gif(&gif).is_ok());
+        gif[23] = 11;
+        assert!(check_gif(&gif).is_err());
+    }
     #[test]
     fn validate_before_replacing() -> Result<()> {
         let db = Connection::open_in_memory().map_err(message)?;

@@ -42,7 +42,7 @@ function release() {
 }
 async function display(data: Uint8Array, save: boolean) {
 	const next = URL.createObjectURL(
-		new Blob([data.slice().buffer], { type: "image/gif" }),
+		new Blob([data as Uint8Array<ArrayBuffer>], { type: "image/gif" }),
 	);
 	try {
 		const test = new Image();
@@ -94,7 +94,7 @@ export async function convertVideo(
 	video.preload = "auto";
 	const src = URL.createObjectURL(blob);
 	let worker: Worker | undefined;
-	const deadline = performance.now() + 45000;
+	const deadline = performance.now() + 90000;
 	try {
 		const metadata = waitVideo(video, "loadedmetadata");
 		video.src = src;
@@ -109,8 +109,8 @@ export async function convertVideo(
 			await change;
 		}
 		const duration = video.duration;
-		if (!(duration > 0 && duration <= 8))
-			throw Error("Choose a video up to 8 seconds.");
+		if (!(duration > 0 && duration <= 15))
+			throw Error("Choose a video up to 15 seconds.");
 		const scale = Math.min(1, 360 / Math.max(w, h));
 		const canvas = document.createElement("canvas");
 		const width = Math.max(1, Math.round(w * scale)),
@@ -183,19 +183,21 @@ async function run(task: () => Promise<void>) {
 		refresh();
 	}
 }
-export function showClip(active: boolean) {
+let loading: Promise<void> | undefined;
+export function showClip(active: boolean, preview = false) {
 	open = active;
 	refresh();
-	if (active && !loaded && !busy) {
+	if (active && !preview && !loaded && !busy) {
 		loaded = true;
-		void run(async () => {
+		loading = run(async () => {
 			const data = await invoke<ArrayBuffer>("load_clip");
 			if (data.byteLength) await display(new Uint8Array(data), false);
 		});
 	}
 }
-export function importClip(path: string | null) {
-	void run(async () => {
+export async function importClip(path: string | null) {
+	await loading;
+	await run(async () => {
 		const raw = await invoke<ArrayBuffer>("pick_clip", { path });
 		if (!raw.byteLength) return;
 		const data = new Uint8Array(raw);
@@ -213,6 +215,7 @@ export function importClip(path: string | null) {
 		await display(gif, true);
 		loaded = true;
 	});
+	if (!loaded && open) showClip(true);
 }
 pick.onclick = () => importClip(null);
 pause.onclick = () => {

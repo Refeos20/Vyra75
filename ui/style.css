@@ -1740,3 +1740,37 @@ section.lab:is(#contour, #timegrid) canvas {
 		width: 108px;
 	}
 }
+body.clipDrag #clipStage {
+	position: relative;
+	outline: 2px dashed var(--accent);
+	outline-offset: -4px;
+	background: var(--raised);
+}
+body.clipDrag #clipStage::after {
+	content: "Drop GIF or video here";
+	position: absolute;
+	inset: 5px;
+	border-radius: 8px;
+	display: grid;
+	place-items: center;
+	text-align: center;
+	padding: 8px;
+	background: hsl(var(--hue) 34% 10% / 0.9);
+	color: var(--accent);
+	font-weight: 600;
+	pointer-events: none;
+}
+body.clipDrag #clipTab {
+	border-color: var(--accent);
+}
+@media (max-width: 830px) {
+	body.clipDrag #clipStage {
+		min-height: 74px;
+	}
+	body.clipDrag #loops .bus:first-child {
+		display: none;
+	}
+	body.clipDrag #clipStage :is(img, canvas) {
+		max-height: 74px;
+	}
+}

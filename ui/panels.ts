@@ -39,9 +39,9 @@ function applyEffects() {
 	refreshMeter();
 }
 let panel = "visual";
-function activate(name: string) {
+function activate(name: string, preview = false) {
 	panel = name;
-	showClip(name === "loops");
+	showClip(name === "loops", preview);
 	tempoPanel(name === "tempo" || name === "timegrid");
 	if (timer !== undefined) {
 		clearInterval(timer);
@@ -62,8 +62,30 @@ function activate(name: string) {
 for (const button of tabs)
 	button.onclick = () => activate(button.dataset.panel as string);
 
+let beforeClip: string | undefined;
+export function isClip(paths: string[]) {
+	return paths.length === 1 && /\.(gif|mp4|mov|webm|m4v)$/i.test(paths[0]);
+}
+export function dragTarget(type: string, paths: string[] = []) {
+	// WebView2 supplies paths on enter and drop, but not on over.
+	if (type === "over" && !paths.length) return;
+	const hover = type === "enter" || type === "over";
+	const clip =
+		hover && isClip(paths) && !document.querySelector("dialog[open]");
+	document.body.classList.toggle("drag", hover && !clip);
+	document.body.classList.toggle("clipDrag", clip);
+	if (clip && beforeClip === undefined) {
+		beforeClip = panel;
+		if (panel !== "loops") activate("loops", true);
+		get("toolPanel").scrollTop = 0;
+	} else if (!clip && beforeClip !== undefined) {
+		const prior = beforeClip;
+		beforeClip = undefined;
+		if ((type !== "drop" || !isClip(paths)) && prior !== panel) activate(prior);
+	}
+}
 export function dropClip(path: string) {
-	activate("loops");
+	if (panel !== "loops") activate("loops", true);
 	importClip(path);
 }
 let playing = false;

@@ -1,6 +1,14 @@
-// A fixed upper bound keeps even noisy videos from accumulating unbounded output.
+// Grow on demand so short clips only allocate a small output buffer.
 export class GifWriter {
-	private bytes = new Uint8Array(8 * 1024 * 1024);
+	private bytes = new Uint8Array(256 * 1024);
+	private reserve(n: number) {
+		const limit = 50 * 1024 * 1024;
+		if (this.pos + n > limit) throw Error("Converted GIF exceeds 50 MB.");
+		if (this.pos + n <= this.bytes.length) return;
+		const next = new Uint8Array(Math.min(limit, this.bytes.length * 2));
+		next.set(this.bytes);
+		this.bytes = next;
+	}
 	private pos = 0;
 	private codes = new Int32Array(8192);
 	private keys = new Int32Array(8192);
@@ -29,8 +37,7 @@ export class GifWriter {
 		);
 	}
 	private byte(x: number) {
-		if (this.pos >= this.bytes.length)
-			throw Error("Converted GIF exceeds 8 MB. Choose a smaller clip.");
+		if (this.pos >= this.bytes.length) this.reserve(1);
 		this.bytes[this.pos++] = x;
 	}
 	private write(...values: number[]) {
@@ -121,6 +128,7 @@ export class GifWriter {
 		this.word(this.width);
 		this.word(this.height);
 		this.byte(135);
+		this.reserve(768);
 		this.palette(data);
 		// GIF LZW. Emit sub-block lengths in place and reset at 12 bits.
 		this.byte(8);

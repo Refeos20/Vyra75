@@ -8,8 +8,10 @@ import { time } from "./main.js";
 import {
 	type Command,
 	connect,
+	dragTarget,
 	dropClip,
 	enqueue,
+	isClip,
 	syncPanel,
 } from "./panels.js";
 import {
@@ -520,17 +522,10 @@ async function init() {
 		(id) => library.get(id)?.tags.title ?? "Unavailable track",
 	);
 	await webview.getCurrentWebview().onDragDropEvent(({ payload }) => {
-		document.body.classList.toggle(
-			"drag",
-			["enter", "over"].includes(payload.type),
-		);
+		dragTarget(payload.type, payload.paths);
 		if (payload.type === "drop") {
 			if (get<HTMLDialogElement>("crop").open) dropCover(payload.paths);
-			else if (
-				payload.paths.length === 1 &&
-				/\.(gif|mp4|mov|webm|m4v)$/i.test(payload.paths[0])
-			)
-				dropClip(payload.paths[0]);
+			else if (isClip(payload.paths)) dropClip(payload.paths[0]);
 			else batch(payload.paths).catch(note);
 		}
 	});
