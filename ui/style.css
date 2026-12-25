@@ -2263,3 +2263,86 @@ body.clipDrag #clipTab {
 #tools #toolPanel #localImport input {
 	flex: none;
 }
+#importMethods {
+	display: flex;
+	padding: 3px;
+	gap: 4px;
+	background: var(--base);
+	border-radius: 11px;
+}
+#importMethods button {
+	flex: 1;
+	padding: 7px;
+	border-color: transparent;
+	background: none;
+	font-size: 13px;
+	color: var(--muted);
+}
+#importMethods button[aria-pressed="true"] {
+	background: var(--raised);
+	color: var(--accent);
+}
+#localImport
+	:is(#filePane, #linkPane, #linkPreview, #pageActions, #directActions):not(
+		[hidden]
+	) {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 10px;
+}
+#localImport #linkPreview:not([hidden]) {
+	padding: 12px;
+	background: var(--tint);
+	border-radius: 12px;
+	border: 1px solid var(--edge);
+}
+#tools #toolPanel #localImport #pageActions label {
+	display: grid;
+	gap: 5px;
+	color: var(--muted);
+	grid-template-columns: minmax(0, 1fr);
+}
+#localImport :is(#trackUrl, #sourceTitle, #sourceArtist, #matches) {
+	width: 100%;
+	min-width: 0;
+	background: var(--base);
+	color: var(--ink);
+	border: 1px solid var(--edge);
+	border-radius: 8px;
+	padding: 9px;
+	font: inherit;
+}
+#linkHeading {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	overflow-wrap: anywhere;
+}
+#linkHeading b,
+#linkStatus {
+	color: var(--accent);
+}
+#linkPicture {
+	width: 54px;
+	height: 54px;
+	object-fit: cover;
+	border-radius: 8px;
+}
+#localImport small {
+	display: block;
+	color: var(--muted);
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+}
+#localImport small:empty {
+	display: none;
+}
+#localImport h3 {
+	margin: 0;
+	padding-top: 12px;
+	border-top: 1px solid var(--line);
+	font-size: 13px;
+}
+#localImport {
+	grid-template-columns: minmax(0, 1fr);
+}

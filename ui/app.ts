@@ -1,4 +1,5 @@
 import "./theme.js";
+import { type ImportRequest, linkPanel } from "./links.js";
 import "./stars.js";
 import { arrange } from "./arrange.js";
 import { bannerPicker, bindBanner } from "./banners.js";
@@ -631,6 +632,31 @@ async function bannerFrom(cover: number[]) {
 		image.close();
 	}
 }
+async function estimateMissing(t: Track, errors: string[]) {
+	const name = t.tags.title;
+	if (input("scanMissing").checked && !t.tags.bpm) {
+		try {
+			const [beat] = await invoke<[[number, number] | null, string | null]>(
+				"analyze_bpm",
+				{ id: t.id, alternate: false },
+			);
+			if (beat) {
+				const bpm = Math.round(beat[0] * 10) / 10;
+				await invoke("save_bpm", { id: t.id, bpm });
+				t.tags.bpm = bpm;
+			}
+		} catch {
+			errors.push(`${name} — imported without a BPM estimate`);
+		}
+	}
+}
+async function finishImport(t: Track, errors: string[]) {
+	await estimateMissing(t, errors);
+	get("importResult").textContent =
+		`Imported ${[t.tags.title, t.tags.artist, t.tags.bpm ? `${t.tags.bpm} BPM` : ""].filter(Boolean).join(" · ")}`;
+	add(t);
+	await include(t);
+}
 let importing = false;
 async function batch(paths: string[]) {
 	if (importing || document.querySelector("dialog[open]") || !paths.length)
@@ -661,24 +687,7 @@ async function batch(paths: string[]) {
 					banner,
 					readTags: input("readTags").checked,
 				});
-				if (input("scanMissing").checked && !t.tags.bpm) {
-					try {
-						const [beat] = await invoke<
-							[[number, number] | null, string | null]
-						>("analyze_bpm", { id: t.id, alternate: false });
-						if (beat) {
-							const bpm = Math.round(beat[0] * 10) / 10;
-							await invoke("save_bpm", { id: t.id, bpm });
-							t.tags.bpm = bpm;
-						}
-					} catch {
-						errors.push(`${name} — imported without a BPM estimate`);
-					}
-				}
-				get("importResult").textContent =
-					`Imported ${[t.tags.title, t.tags.artist, t.tags.bpm ? `${t.tags.bpm} BPM` : ""].filter(Boolean).join(" · ")}`;
-				add(t);
-				await include(t);
+				await finishImport(t, errors);
 			} catch (err) {
 				errors.push(`${name} — ${err}`);
 			}
@@ -691,7 +700,103 @@ async function batch(paths: string[]) {
 async function pick() {
 	if (!importing) await batch(await invoke<string[]>("pick"));
 }
+async function fromLink(req: ImportRequest): Promise<string> {
+	if (importing || document.querySelector("dialog[open]"))
+		throw Error("Finish the current import first.");
+	importing = true;
+	let staged = false;
+	const readTags = input("readTags").checked;
+	try {
+		let art = req.art;
+		let path: string | undefined;
+		let track = req.id ? library.get(req.id) : undefined;
+		if (req.id && !track) throw Error("That song is no longer available.");
+		let label = req.title;
+		if (req.audio) {
+			art = await invoke<ArrayBuffer>("stage_audio", {
+				url: req.url,
+				authorized: true,
+				art: input("readArt").checked,
+			});
+			staged = true;
+			label = get("linkTitle").textContent ?? "Audio";
+		} else if (!track) {
+			const paths = await invoke<string[]>("pick");
+			if (!paths.length) return "";
+			if (paths.length > 1) throw Error("Select one matching local file.");
+			path = paths[0];
+			if (!art && input("readArt").checked)
+				art = await invoke<ArrayBuffer>("embedded_art", { path }).catch(
+					() => undefined,
+				);
+		}
+		let cover: number[] | null | undefined = null;
+		if (!track || art?.byteLength) {
+			cover = await chooseCover(label, false, 1, art);
+			if (cover === undefined) return "";
+		}
+		const banner =
+			cover && input("makeBanner").checked
+				? await bannerFrom(cover)
+				: undefined;
+		const fresh = !track;
+		if (!track) {
+			track = staged
+				? await invoke<Track>("finish_audio", {
+						save: true,
+						cover,
+						banner,
+						readTags,
+					})
+				: await invoke<Track>("import", { path, cover, banner, readTags });
+			staged = false;
+		}
+		const t = track;
+		const issues: string[] = [];
+		if (!req.audio) {
+			const tags = {
+				...t.tags,
+				title: req.title,
+				artist: req.artist || t.tags.artist,
+			};
+			try {
+				await invoke("edit", {
+					id: t.id,
+					tags,
+					mix: t.mix,
+					cover: cover ?? undefined,
+					banner,
+				});
+				t.tags = tags;
+				if (cover) t.cover = true;
+				if (banner) t.banner = true;
+				if (!fresh) {
+					if (banner) bindBanner(get(`row${t.id}`), "song", t.id, true);
+					render(t);
+					if (t === selected) lyricsTrack(t.id, tags.title);
+				}
+			} catch (error) {
+				if (!fresh) throw error;
+				issues.push("Imported audio but could not apply the link details.");
+			}
+		}
+		if (fresh) await finishImport(t, issues);
+		else if (!t.tags.bpm && input("scanMissing").checked)
+			await estimateMissing(t, issues);
+		return [
+			`${fresh ? "Imported" : "Updated"} ${t.tags.title}`,
+			...issues,
+		].join(" · ");
+	} finally {
+		if (staged)
+			await invoke("finish_audio", { save: false, readTags: false }).catch(
+				() => {},
+			);
+		importing = false;
+	}
+}
 async function init() {
+	linkPanel(() => [...library.values()], fromLink);
 	get("pickLocal").onclick =
 		get("add").onclick =
 		get("browse").onclick =

@@ -55,3 +55,9 @@ assert.equal(activeCue(blocks,0),-1);
 assert.equal(activeCue(blocks,7000),0);
 assert.equal(activeCue(blocks,6999),2);
 })
+import {rank} from "../dist/matching.js";
+test("local suggestions prioritize matching artist and title and ignore video labels",()=>{
+const songs=[{id:1,tags:{title:"Example",artist:"Someone"}},{id:2,tags:{title:"Example",artist:"Author"}}];
+assert.equal(rank(songs,"Example (official video)","Author")[0].id,2);
+assert.equal(rank(songs,"Unrelated","Author")[0].score,0);
+});

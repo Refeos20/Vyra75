@@ -179,19 +179,22 @@ fn bounded(source: impl Read, mut out: impl Write, limit: u64) -> Result<()> {
     Ok(())
 }
 fn fetch(url: &Url, out: impl Write, limit: u64) -> Result<()> {
-    // Pin a public address, retain TLS hostname verification, never follow redirects.
+    // Use normal system routing for the allowlisted metadata providers.
+    // Pin public addresses on user-supplied audio hosts. Never follow redirects.
     let host = url.domain().ok_or("Missing hostname")?;
-    let ip = (host, 443)
+    let addresses: Vec<_> = (host, 443)
         .to_socket_addrs()
         .map_err(|_| "Cannot reach the host. Check your internet connection.")?
         .map(|a| a.ip())
         .filter(|ip| public(*ip))
-        .min_by_key(IpAddr::is_ipv6)
-        .ok_or("No public address for this link.")?;
-    let addr = match ip {
-        IpAddr::V4(a) => a.to_string(),
-        IpAddr::V6(a) => format!("[{a}]"),
-    };
+        .map(|ip| match ip {
+            IpAddr::V4(a) => a.to_string(),
+            IpAddr::V6(a) => format!("[{a}]"),
+        })
+        .collect();
+    if addresses.is_empty() {
+        return Err("No public address for this link.".into());
+    }
     #[cfg(windows)]
     let mut cmd = {
         use std::os::windows::process::CommandExt;
@@ -204,18 +207,22 @@ fn fetch(url: &Url, out: impl Write, limit: u64) -> Result<()> {
     };
     #[cfg(not(windows))]
     let mut cmd = Command::new("/usr/bin/curl");
+    cmd.arg("-q");
+    if limit == AUDIO {
+        cmd.args([
+            "--noproxy",
+            "*",
+            "--resolve",
+            &format!("{host}:443:{}", addresses.join(",")),
+        ]);
+    }
     let mut child = cmd
         .args([
-            "-q",
             "--silent",
             "--fail",
             "--globoff",
             "--proto",
             "=https",
-            "--noproxy",
-            "*",
-            "--resolve",
-            &format!("{host}:443:{addr}"),
             "--location",
             "--max-redirs",
             "0",
