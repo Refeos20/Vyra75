@@ -1214,3 +1214,164 @@ body.drag #crop canvas {
 		padding-block: 3px;
 	}
 }
+#openStats {
+	border-color: var(--edge);
+	background: var(--surface);
+}
+#openStats svg {
+	height: 18px;
+	width: 18px;
+	stroke: var(--accent);
+	stroke-width: 3;
+	stroke-linecap: round;
+}
+#stats {
+	width: min(510px, 92vw);
+}
+#stats h2,
+#rack .bus h2 {
+	margin: 0;
+}
+#stats p,
+#fxNotice {
+	color: var(--muted);
+	font-size: 13px;
+}
+#ranking {
+	max-height: 58vh;
+	overflow: auto;
+}
+#ranking div,
+.bus {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+#ranking div {
+	padding: 12px 6px;
+	border-bottom: 1px solid var(--edge);
+}
+#ranking b {
+	white-space: nowrap;
+	font-size: 13px;
+}
+#ranking span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.favorite,
+#chain button[aria-pressed="true"],
+#dry[aria-pressed="true"] {
+	color: var(--accent);
+	background: var(--tint);
+}
+#rack:not([hidden]) {
+	display: grid;
+	gap: 9px;
+	grid-template-columns: minmax(0, 1fr);
+}
+#rack :is(button, input, select) {
+	min-width: 0;
+	font-size: 12px;
+}
+#rack :is(button, select, #patch) {
+	padding: 6px 9px;
+	border-radius: 8px;
+}
+#rack :is(#patch, select) {
+	color: inherit;
+	background: var(--surface);
+	border: 1px solid var(--edge);
+}
+#rack .bus :is(input, select) {
+	flex: 1;
+}
+#rack label.bus {
+	margin: 0;
+	font-size: 12px;
+	color: var(--muted);
+}
+#rack label span {
+	width: 78px;
+}
+#rack output {
+	width: 36px;
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+#chain {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+	gap: 5px;
+}
+#chain div {
+	display: flex;
+	align-items: center;
+	border: 1px solid var(--edge);
+	border-radius: 9px;
+	padding-left: 4px;
+}
+#chain div:has([aria-pressed="true"]) {
+	border-color: var(--accent);
+}
+#chain input {
+	margin: 3px;
+	accent-color: var(--accent);
+	cursor: pointer;
+}
+#chain button {
+	flex: 1;
+	padding-inline: 2px;
+	border: none;
+}
+#fxNotice:empty {
+	display: none;
+}
+#pad {
+	height: clamp(92px, 17vh, 180px);
+	position: relative;
+	cursor: crosshair;
+	touch-action: none;
+	border-radius: 12px;
+	border: 1px solid var(--edge);
+	background:
+		radial-gradient(circle at var(--x) var(--y), var(--tint), transparent 60%),
+		linear-gradient(to right, var(--edge) 1px, transparent 1px) 50% 50% / 12.5%
+		25%,
+		linear-gradient(var(--edge) 1px, transparent 1px) 50% 50% / 12.5% 25%,
+		var(--surface);
+}
+#pad i {
+	position: absolute;
+	left: var(--x);
+	top: var(--y);
+	width: 13px;
+	height: 13px;
+	border: 2px solid white;
+	background: var(--accent);
+	border-radius: 50%;
+	transform: translate(-50%, -50%);
+	box-shadow: 0 0 16px var(--accent);
+}
+@media (min-width: 831px) {
+	#toolPanel:has(#rack:not([hidden])) {
+		max-height: calc(100vh - 230px);
+		overflow: auto;
+	}
+}
+@media (max-width: 830px) {
+	#tabs {
+		grid-template-columns: repeat(2, 1fr);
+		width: 84px;
+		gap: 3px;
+	}
+	#tabs button span,
+	#openStats span {
+		display: none;
+	}
+	#tabs button {
+		padding: 3px;
+	}
+}

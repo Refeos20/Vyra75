@@ -15,7 +15,12 @@ use std::{
 };
 
 #[derive(Default)]
-pub struct Levels(AtomicU32, std::sync::atomic::AtomicBool, [AtomicU32; 2]);
+pub struct Levels(
+    AtomicU32,
+    std::sync::atomic::AtomicBool,
+    [AtomicU32; 2],
+    pub crate::dsp::Controls,
+);
 impl Levels {
     pub fn meter(&self, enabled: bool) -> [f32; 2] {
         self.1.store(enabled, Ordering::Relaxed);
@@ -80,6 +85,7 @@ impl Envelope {
 }
 
 struct Stereo<S> {
+    rack: crate::dsp::Rack,
     envelope: Envelope,
     source: Frames<S>,
     levels: Arc<Levels>,
@@ -94,7 +100,7 @@ impl<S: Source> Iterator for Stereo<S> {
         if let Some(sample) = self.right.take() {
             return Some(sample);
         }
-        let [left, right] = self.source.next_pair()?;
+        let [left, right] = self.rack.process(&self.levels.3, self.source.next_pair()?);
         let (l, r) = self
             .levels
             .frame(left, right, &mut self.limit, self.release);
@@ -118,6 +124,7 @@ impl<S: Source> Source for Stereo<S> {
     }
     fn try_seek(&mut self, pos: Duration) -> std::result::Result<(), rodio::source::SeekError> {
         self.source.seek(pos)?;
+        self.rack.reset();
         self.envelope = Envelope::default();
         self.right = None;
         self.limit = 1.0;
@@ -367,6 +374,7 @@ impl Session {
                 .as_secs_f64(),
         ));
         sink.append(Stereo {
+            rack: crate::dsp::Rack::new(source.input.sample_rate()),
             envelope: Envelope::default(),
             source,
             levels: levels.clone(),

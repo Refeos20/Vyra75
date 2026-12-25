@@ -193,12 +193,29 @@ export async function inspectControls(expected: number) {
 		"New playlist form failed",
 	);
 	find("cancelPlaylist").click();
+	find("rackTab").click();
+	requireState(
+		visible("pad") && find("chain").querySelectorAll("input").length === 6,
+		"Audio rack missing",
+	);
+	requireState(
+		!!find("direction").querySelector("option[value=shuffle]"),
+		"Shuffle missing",
+	);
+	find("visualTab").click();
+	await find("openStats").onclick?.(new PointerEvent("click"));
+	requireState(
+		visible("stats") && find("ranking").childElementCount === expected,
+		"Stats missing",
+	);
+	find("closeStats").click();
 	return {
 		moving,
 		repeat: true,
 		cover: expected > 0,
 		visual: true,
 		speed: true,
+		studio: true,
 		contextMenu: false,
 		art: art.naturalWidth,
 		hue: true,

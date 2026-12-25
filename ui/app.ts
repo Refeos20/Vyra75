@@ -12,6 +12,7 @@ import {
 	unregister,
 	visibleIds,
 } from "./playlists.js";
+import { studio } from "./studio.js";
 
 type Tags = { title: string; artist: string; genre: string; year: string };
 type Track = { id: number; tags: Tags; duration: number; cover: boolean };
@@ -480,6 +481,7 @@ async function init() {
 	get("add").onclick = get("browse").onclick = () => pick().catch(note);
 	for (const t of await invoke<Track[]>("list")) add(t);
 	await restore();
+	studio(library);
 	await connect(
 		control,
 		(id) => library.get(id)?.tags.title ?? "Unavailable track",
@@ -506,6 +508,8 @@ async function checkRender() {
 		"queueTab",
 		"settingsTab",
 		"speedTab",
+		"rackTab",
+		"openStats",
 		"list",
 		"volume",
 		"pan",

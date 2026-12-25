@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 mod audio;
+mod dsp;
 mod library;
 mod playlists;
 mod queue;
@@ -182,6 +183,8 @@ fn main() {
             transport,
             rendered,
             smoke_mode,
+            dsp::set_fx,
+            dsp::presets,
             stats::statistics,
             playlists::playlists,
             playlists::save_playlist,
