@@ -198,12 +198,16 @@ export async function inspectControls(expected: number) {
 	find("cancelPlaylist").click();
 	find("tempoTab").click();
 	requireState(
-		visible("bpm") && visible("clickOn") && visible("detect"),
+		visible("clickVolume") &&
+			visible("songKey") &&
+			visible("bpm") &&
+			visible("clickOn") &&
+			visible("detect"),
 		"Tempo panel",
 	);
 	find("rackTab").click();
 	requireState(
-		visible("pad") && find("chain").querySelectorAll("input").length === 6,
+		visible("pad") && find("chain").querySelectorAll("input").length === 9,
 		"Audio rack missing",
 	);
 	requireState(
@@ -211,7 +215,7 @@ export async function inspectControls(expected: number) {
 		"Shuffle missing",
 	);
 	find("visualTab").click();
-	await window.__TAURI__.core.invoke("set_fx", { data: Array(24).fill(0) });
+	await window.__TAURI__.core.invoke("set_fx", { data: Array(36).fill(0) });
 	requireState(
 		Array.isArray(
 			await window.__TAURI__.core.invoke("presets", { name: null, data: null }),

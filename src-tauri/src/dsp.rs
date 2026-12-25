@@ -2,9 +2,9 @@ use crate::{audio::Player, library::Library};
 use std::sync::atomic::{AtomicU32, Ordering};
 use tauri::State;
 
-type Params = [u8; 24];
+type Params = [u8; 36];
 #[derive(Default)]
-pub struct Controls([AtomicU32; 6]);
+pub struct Controls([AtomicU32; 9]);
 impl Controls {
     fn set(&self, data: Params) {
         for (slot, chunk) in self.0.iter().zip(data.as_chunks::<4>().0) {
@@ -13,18 +13,25 @@ impl Controls {
     }
 }
 #[tauri::command]
-pub fn set_fx(player: State<Player>, data: Params) {
-    player.levels.3.set(data)
+pub fn set_fx(player: State<Player>, data: Vec<u8>) -> Result<(), String> {
+    let data = data.try_into().map_err(|_| "Invalid effect settings")?;
+    player.levels.3.set(data);
+    Ok(())
 }
 
 #[tauri::command]
 pub async fn presets(
     library: State<'_, Library>,
     name: Option<String>,
-    data: Option<Params>,
+    data: Option<Vec<u8>>,
 ) -> Result<Vec<(String, Vec<u8>)>, String> {
     let db = library.db().map_err(crate::message)?;
-    manage_presets(&db, name, data)
+    manage_presets(
+        &db,
+        name,
+        data.map(|v| v.try_into().map_err(|_| "Invalid preset size"))
+            .transpose()?,
+    )
 }
 fn manage_presets(
     db: &rusqlite::Connection,
@@ -52,7 +59,13 @@ fn manage_presets(
         .prepare("SELECT name,data FROM fx_presets ORDER BY name")
         .map_err(crate::message)?;
     let rows = stmt
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .query_map([], |r| {
+            let mut data: Vec<u8> = r.get(1)?;
+            if data.len() == 24 {
+                data.extend_from_slice(&[0, 75, 50, 50, 0, 40, 55, 50, 0, 70, 50, 50])
+            }
+            Ok((r.get(0)?, data))
+        })
         .map_err(crate::message)?;
     rows.collect::<rusqlite::Result<_>>()
         .map_err(crate::message)
@@ -97,7 +110,7 @@ struct Param {
 }
 pub struct Rack {
     hz: f32,
-    params: [Param; 6],
+    params: [Param; 9],
     ticks: u8,
     active: bool,
     drive: Frame,
@@ -105,6 +118,10 @@ pub struct Rack {
     hold: u32,
     delay: Line,
     flange: Line,
+    chorus: Line,
+    lfo: f32,
+    fast: f32,
+    slow: f32,
     room: [Line; 6],
     damp: [Frame; 6],
     phase: [f32; 2],
@@ -115,13 +132,17 @@ impl Rack {
         let hz = rate.clamp(1000, 192000) as f32;
         Self {
             hz,
-            params: [Param::default(); 6],
+            params: [Param::default(); 9],
             ticks: 0,
             active: false,
             drive: [0.; 2],
             held: [0.; 2],
             hold: 0,
             delay: Line::new(hz as usize + 4),
+            chorus: Line::new((hz * 0.06) as usize + 4),
+            lfo: 0.,
+            fast: 0.,
+            slow: 0.,
             flange: Line::new((hz * 0.02) as usize + 4),
             room: [0.0297, 0.0371, 0.0411, 0.0437, 0.0523, 0.0617]
                 .map(|t| Line::new((hz * t) as usize + 4)),
@@ -132,6 +153,9 @@ impl Rack {
     }
     pub fn reset(&mut self) {
         self.delay.valid = 0;
+        self.chorus.valid = 0;
+        self.fast = 0.;
+        self.slow = 0.;
         self.flange.valid = 0;
         self.hold = 0;
         for line in &mut self.room {
@@ -165,6 +189,12 @@ impl Rack {
                     }
                     4 => self.flange.valid = 0,
                     5 => self.poles = [[0.; 6]; 2],
+                    6 => {}
+                    7 => self.chorus.valid = 0,
+                    8 => {
+                        self.fast = 0.;
+                        self.slow = 0.;
+                    }
                     _ => unreachable!(),
                 }
             }
@@ -247,6 +277,35 @@ impl Rack {
                             .push(std::array::from_fn(|c| f[c] + wet[c] * 0.45))
                     }
                 }
+                6 => {
+                    let mid = (f[0] + f[1]) * 0.5;
+                    let side = (f[0] - f[1]) * p.a;
+                    let pan = p.b * 2. - 1.;
+                    wet = [
+                        (mid + side) * (1. - pan.max(0.)),
+                        (mid - side) * (1. + pan.min(0.)),
+                    ];
+                }
+                7 => {
+                    self.lfo = (self.lfo + (0.08 + p.a * 2.2) / self.hz).fract();
+                    for (c, out) in wet.iter_mut().enumerate() {
+                        let angle = (self.lfo + 0.25 * c as f32) * std::f32::consts::TAU;
+                        let d1 = 0.018 + 0.009 * p.b * angle.sin();
+                        let d2 = 0.031 + 0.011 * p.b * (angle + 2.3).sin();
+                        *out = 0.5
+                            * (self.chorus.read(d1 * self.hz, c)
+                                + self.chorus.read(d2 * self.hz, c));
+                    }
+                    self.chorus.push(f);
+                }
+                8 => {
+                    let level = f[0].abs().max(f[1].abs());
+                    self.fast += (level - self.fast) * (650. / self.hz).min(1.);
+                    self.slow += (level - self.slow) * (18. / self.hz);
+                    let attack = ((self.fast - self.slow) / (self.fast + 0.00001)).clamp(0., 1.);
+                    let gain = 2. * (p.a * attack + p.b * (1. - attack));
+                    wet = f.map(|x| x * gain);
+                }
                 _ => unreachable!(),
             }
             for c in 0..2 {
@@ -263,7 +322,9 @@ mod tests {
     fn preset_round_trip() -> Result<(), String> {
         let db = rusqlite::Connection::open_in_memory().map_err(crate::message)?;
         let name = Some("Orbit".to_owned());
-        let mut data = [0; 24];
+        db.execute_batch("CREATE TABLE fx_presets(name TEXT PRIMARY KEY COLLATE NOCASE,data BLOB NOT NULL);INSERT INTO fx_presets VALUES('Orbit',zeroblob(24));").map_err(crate::message)?;
+        assert_eq!(manage_presets(&db, None, None)?[0].1.len(), 36);
+        let mut data = [0; 36];
         data[..8].copy_from_slice(&[1, 30, 50, 45, 1, 55, 60, 15]);
         manage_presets(&db, name.clone(), Some(data))?;
         assert_eq!(
@@ -283,10 +344,10 @@ mod tests {
         let controls = Controls::default();
         let mut rack = Rack::new(8000);
         assert_eq!(rack.process(&controls, [0.25, -0.5]), [0.25, -0.5]);
-        for i in 0..=6 {
-            let mut params = [0; 24];
-            for j in 0..6 {
-                if i == 6 || i == j {
+        for i in 0..=9 {
+            let mut params = [0; 36];
+            for j in 0..9 {
+                if i == 9 || i == j {
                     params[j * 4..j * 4 + 4].copy_from_slice(&[1, 45, 75, 60])
                 }
             }

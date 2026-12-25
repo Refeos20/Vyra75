@@ -8,6 +8,9 @@ const effects = [
 	["Reverb", "Size", "Damping"],
 	["Flanger", "Rate", "Depth"],
 	["Phaser", "Rate", "Depth"],
+	["Stereo Shaper", "Width", "Balance"],
+	["Chorus", "Rate", "Depth"],
+	["Transient Shaper", "Attack", "Sustain"],
 ];
 export function studio(
 	library: ReadonlyMap<number, { tags: { title: string; artist: string } }>,
@@ -46,8 +49,8 @@ export function studio(
 	};
 	let data = effects.flatMap((_, i) => [
 		0,
-		i === 2 ? 30 : 40,
-		55,
+		i === 6 ? 75 : i === 8 ? 70 : i === 2 ? 30 : 40,
+		i === 6 || i === 8 ? 50 : 55,
 		i === 2 || i === 3 ? 30 : 50,
 	]);
 	let selected = 0,

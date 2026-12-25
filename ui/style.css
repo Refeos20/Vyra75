@@ -1452,3 +1452,10 @@ body.drag #crop canvas {
 #clickValue {
 	width: 37px;
 }
+#chain {
+	grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
+}
+#chain button {
+	line-height: 1.2;
+	white-space: normal;
+}
