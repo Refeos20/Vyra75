@@ -88,6 +88,38 @@ async fn transport(
 }
 
 #[tauri::command]
+fn control(
+    library: State<Library>,
+    player: State<Player>,
+    command: queue::Control,
+) -> Result<Status, String> {
+    player.send(Action::Control(Library(library.0.clone()), command))
+}
+
+#[tauri::command]
+fn meter(player: State<Player>, enabled: bool) -> [f32; 2] {
+    player.levels.meter(enabled)
+}
+
+#[tauri::command]
+fn reorder(library: State<Library>, ids: Vec<i64>) -> Result<(), String> {
+    library.reorder(ids).map_err(message)
+}
+
+#[tauri::command]
+async fn delete_track(
+    library: State<'_, Library>,
+    player: State<'_, Player>,
+    id: i64,
+) -> Result<Status, String> {
+    let status = player.send(Action::Control(
+        Library(library.0.clone()),
+        queue::Control::Forget { id },
+    ))?;
+    library.delete(id).map_err(message)?;
+    Ok(status)
+}
+#[tauri::command]
 fn smoke_mode() -> bool {
     cfg!(debug_assertions) && std::env::args_os().any(|arg| arg == "--smoke-test")
 }
@@ -136,6 +168,10 @@ fn main() {
             artwork,
             edit,
             mix,
+            control,
+            meter,
+            reorder,
+            delete_track,
             transport,
             rendered,
             smoke_mode,

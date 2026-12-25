@@ -1,6 +1,6 @@
 use crate::{
     library::{Library, Result},
-    queue::{Queue, Repeat},
+    queue::{Control, Queue, Repeat},
 };
 use rodio::{Decoder, OutputStream, OutputStreamBuilder, Sink, Source};
 use serde::Serialize;
@@ -14,8 +14,22 @@ use std::{
 };
 
 #[derive(Default)]
-pub struct Levels(AtomicU32);
+pub struct Levels(AtomicU32, std::sync::atomic::AtomicBool, [AtomicU32; 2]);
 impl Levels {
+    pub fn meter(&self, enabled: bool) -> [f32; 2] {
+        self.1.store(enabled, Ordering::Relaxed);
+        std::array::from_fn(|i| f32::from_bits(self.2[i].swap(0, Ordering::Relaxed)))
+    }
+    fn record(&self, left: f32, right: f32) {
+        if self.1.load(Ordering::Relaxed) {
+            for (slot, value) in self.2.iter().zip([left, right]) {
+                let bits = value.abs().to_bits();
+                if bits > slot.load(Ordering::Relaxed) {
+                    slot.fetch_max(bits, Ordering::Relaxed);
+                }
+            }
+        }
+    }
     pub fn set(&self, volume: u16, boost: bool, balance: i16) {
         let gain = volume.min(if boost { 500 } else { 100 });
         let pan = (balance.clamp(-100, 100) + 100) as u32;
@@ -66,6 +80,7 @@ impl<S: Source> Iterator for Stereo<S> {
         let (l, r) = self
             .levels
             .frame(left, right, &mut self.limit, self.release);
+        self.levels.record(l, r);
         self.right = Some(r);
         Some(l)
     }
@@ -93,6 +108,7 @@ impl<S: Source> Source for Stereo<S> {
 
 #[derive(Serialize, Default)]
 pub struct Status {
+    pending: Vec<i64>,
     id: Option<i64>,
     mode: Repeat,
     failure: Option<String>,
@@ -101,6 +117,7 @@ pub struct Status {
 }
 
 pub enum Action {
+    Control(Library, Control),
     Load(Library, i64, Vec<i64>),
     Repeat(Repeat),
     Toggle,
@@ -134,14 +151,11 @@ impl Player {
                         Err(_) => break,
                     }
                 };
-                if session.running && session.sink.as_ref().is_some_and(Sink::empty) {
+                if let Err(e) = session.tick(&controls) {
+                    session.failure = Some(e.to_string());
                     session.running = false;
-                    if let Some(id) = session.queue.advance() {
-                        if let Err(e) = session.load(id, &controls, true) {
-                            session.failure = Some(e.to_string());
-                            session.queue.set(Repeat::Off);
-                        }
-                    }
+                    session.finish_fade();
+                    session.queue.set(Repeat::Off);
                 }
                 if let Some((action, reply)) = command {
                     let _ = reply.send(session.apply(action, &controls).map_err(|e| e.to_string()));
@@ -163,6 +177,9 @@ impl Player {
 
 #[derive(Default)]
 struct Session {
+    crossfade: bool,
+    fading: Option<(Sink, f32)>,
+    duration: f32,
     sink: Option<Sink>,
     stream: Option<OutputStream>,
     library: Option<Library>,
@@ -170,7 +187,94 @@ struct Session {
     running: bool,
     failure: Option<String>,
 }
+fn fade_levels(elapsed: f32, length: f32) -> (f32, f32) {
+    let incoming = (elapsed / length.max(0.001)).clamp(0.0, 1.0);
+    (1.0 - incoming, incoming)
+}
 impl Session {
+    fn finish_fade(&mut self) {
+        if let Some((old, _)) = self.fading.take() {
+            old.stop();
+        }
+        if let Some(s) = &self.sink {
+            s.set_volume(1.0)
+        }
+    }
+    fn tick(&mut self, levels: &Arc<Levels>) -> Result<()> {
+        if !self.running {
+            return Ok(());
+        }
+        let Some(s) = self.sink.as_ref() else {
+            return Ok(());
+        };
+        let ended = s.empty();
+        let pos = s.get_pos().as_secs_f32();
+        if let Some((old, length)) = &self.fading {
+            let (outgoing, incoming) = fade_levels(pos, *length);
+            old.set_volume(outgoing);
+            s.set_volume(incoming);
+            if old.empty() || ended || incoming >= 1.0 {
+                self.finish_fade()
+            }
+        }
+        let remaining = self.duration - pos;
+        let overlap = !ended
+            && self.crossfade
+            && self.fading.is_none()
+            && self.duration > 0.0
+            && remaining > 0.0
+            && remaining <= 3.0_f32.min(self.duration * 0.4)
+            && self.queue.next(false).is_some();
+        if ended || overlap {
+            self.running = false;
+            if let Some(id) = self.queue.advance(false) {
+                if overlap {
+                    self.fading = self.sink.take().map(|old| (old, remaining));
+                }
+                self.load(id, levels, true)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn control(&mut self, cmd: Control, levels: &Arc<Levels>) -> Result<()> {
+        match cmd {
+            Control::Settings {
+                direction,
+                crossfade,
+            } => {
+                self.queue.direction = direction;
+                self.crossfade = crossfade;
+                if !crossfade {
+                    self.finish_fade()
+                }
+            }
+            Control::Order { tracks } => self.queue.reorder(tracks),
+            Control::Enqueue { id } => self.queue.pending.push_back(id),
+            Control::Remove { index } => {
+                self.queue.pending.remove(index);
+            }
+            Control::Clear => self.queue.pending.clear(),
+            Control::Next => {
+                if let Some(id) = self.queue.advance(true) {
+                    self.finish_fade();
+                    self.load(id, levels, true)?;
+                }
+            }
+            Control::Forget { id } => {
+                self.finish_fade();
+                if self.queue.current == Some(id) {
+                    if let Some(s) = self.sink.take() {
+                        s.stop()
+                    }
+                    self.running = false;
+                }
+                self.queue.forget(id)
+            }
+        }
+        Ok(())
+    }
+
     fn load(&mut self, id: i64, levels: &Arc<Levels>, autoplay: bool) -> Result<()> {
         self.sink = None;
         self.running = false;
@@ -180,6 +284,7 @@ impl Session {
             .ok_or("Select a playable track")?
             .audio(id);
         let source = Decoder::try_from(File::open(&path)?)?;
+        self.duration = source.total_duration().unwrap_or_default().as_secs_f32();
         let release = 1.0 / (0.08 * source.sample_rate() as f32);
         if self.stream.is_none() {
             self.stream = Some(OutputStreamBuilder::open_default_stream()?)
@@ -187,6 +292,9 @@ impl Session {
         let stream = self.stream.as_ref().ok_or("No audio output")?;
         let sink = Sink::connect_new(stream.mixer());
         sink.pause();
+        if self.fading.is_some() {
+            sink.set_volume(0.0);
+        }
         sink.append(Stereo {
             source,
             levels: levels.clone(),
@@ -204,7 +312,12 @@ impl Session {
 
     fn apply(&mut self, action: Action, levels: &Arc<Levels>) -> Result<Status> {
         match action {
+            Action::Control(lib, cmd) => {
+                self.library = Some(lib);
+                self.control(cmd, levels)?;
+            }
             Action::Load(library, id, tracks) => {
+                self.finish_fade();
                 self.library = Some(library);
                 self.failure = None;
                 self.queue.select(id, tracks);
@@ -219,13 +332,22 @@ impl Session {
                         false,
                     )?;
                 }
+                if matches!(action, Action::Seek(_)) {
+                    self.finish_fade();
+                }
                 let sink = self.sink.as_ref().ok_or("No track")?;
                 if let Action::Seek(seconds) = action {
                     sink.try_seek(Duration::try_from_secs_f64(seconds)?)?;
                 } else if sink.is_paused() {
+                    if let Some((old, _)) = &self.fading {
+                        old.play();
+                    }
                     sink.play();
                     self.running = true;
                 } else {
+                    if let Some((old, _)) = &self.fading {
+                        old.pause();
+                    }
                     sink.pause();
                     self.running = false;
                 }
@@ -233,6 +355,7 @@ impl Session {
             Action::Status => {}
         }
         Ok(Status {
+            pending: self.queue.pending.iter().copied().collect(),
             id: self.queue.current,
             mode: self.queue.mode,
             playing: self.running,
@@ -248,6 +371,18 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn fade_and_meter() {
+        assert_eq!(fade_levels(0.0, 3.0), (1.0, 0.0));
+        assert_eq!(fade_levels(1.5, 3.0), (0.5, 0.5));
+        assert_eq!(fade_levels(3.2, 3.0), (0.0, 1.0));
+        let levels = Levels::default();
+        levels.meter(true);
+        levels.record(-0.75, 0.2);
+        levels.record(0.4, 0.5);
+        assert_eq!(levels.meter(true), [0.75, 0.5]);
+        assert_eq!(levels.meter(false), [0.0, 0.0]);
+    }
     #[test]
     fn balance_gain_and_limiter() {
         let levels = Levels::default();

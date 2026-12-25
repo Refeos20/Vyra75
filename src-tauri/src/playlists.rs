@@ -17,11 +17,22 @@ pub fn setup(db: &Connection) -> rusqlite::Result<()> {
         id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE,color TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS membership(
         playlist INTEGER REFERENCES playlists(id) ON DELETE CASCADE,
-        track INTEGER REFERENCES tracks(id),PRIMARY KEY(playlist,track));")
+        track INTEGER REFERENCES tracks(id),PRIMARY KEY(playlist,track));")?;
+    for table in ["tracks", "membership"] {
+        let exists: bool = db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info(?) WHERE name='ordinal')",
+            [table],
+            |row| row.get(0),
+        )?;
+        if !exists {
+            db.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN ordinal INTEGER"))?;
+        }
+    }
+    Ok(())
 }
 
 fn read_all(db: &Connection) -> rusqlite::Result<Vec<Playlist>> {
-    let mut stmt=db.prepare("SELECT p.id,p.name,p.color,m.track FROM playlists p LEFT JOIN membership m ON p.id=m.playlist ORDER BY p.id,m.track")?;
+    let mut stmt=db.prepare("SELECT p.id,p.name,p.color,m.track FROM playlists p LEFT JOIN membership m ON p.id=m.playlist ORDER BY p.id,m.ordinal IS NULL,m.ordinal,m.track")?;
     let mut rows = stmt.query([])?;
     let mut result = Vec::<Playlist>::new();
     while let Some(row) = rows.next()? {
@@ -78,9 +89,10 @@ fn save(db: &mut Connection, p: Playlist) -> crate::library::Result<i64> {
         tx.last_insert_rowid()
     };
     {
-        let mut stmt = tx.prepare("INSERT OR IGNORE INTO membership VALUES(?,?)")?;
-        for track in p.tracks {
-            stmt.execute([id, track])?;
+        let mut stmt =
+            tx.prepare("INSERT OR IGNORE INTO membership(playlist,track,ordinal) VALUES(?,?,?)")?;
+        for (i, track) in p.tracks.into_iter().enumerate() {
+            stmt.execute([id, track, i as i64])?;
         }
     }
     tx.commit()?;

@@ -54,7 +54,7 @@ impl Library {
     pub fn list(&self) -> Result<Vec<Track>> {
         let db = self.db()?;
         let mut query = db.prepare(
-            "SELECT id,title,artist,year,genre,duration,cover IS NOT NULL FROM tracks ORDER BY id",
+            "SELECT id,title,artist,year,genre,duration,cover IS NOT NULL FROM tracks ORDER BY ordinal IS NULL,ordinal,id",
         )?;
         let rows = query.query_map([], |r| {
             Ok(Track {
@@ -78,6 +78,51 @@ impl Library {
             .query_row("SELECT cover FROM tracks WHERE id=?", [id], |r| r.get(0))?)
     }
 
+    pub fn reorder(&self, ids: Vec<i64>) -> Result<()> {
+        let mut db = self.db()?;
+        let tx = db.transaction()?;
+        let n: usize = tx.query_row("SELECT COUNT(*) FROM tracks", [], |row| row.get(0))?;
+        if ids.len() != n || ids.iter().collect::<std::collections::HashSet<_>>().len() != n {
+            return Err("Library changed. Refresh the list.".into());
+        }
+        {
+            let mut stmt = tx.prepare("UPDATE tracks SET ordinal=? WHERE id=?")?;
+            for (pos, id) in ids.into_iter().enumerate() {
+                if stmt.execute(params![pos as i64, id])? != 1 {
+                    return Err("Track unavailable".into());
+                }
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn delete(&self, id: i64) -> Result<()> {
+        let mut db = self.db()?;
+        let tx = db.transaction()?;
+        tx.execute("DELETE FROM membership WHERE track=?", [id])?;
+        if tx.execute("DELETE FROM tracks WHERE id=?", [id])? != 1 {
+            return Err("Track unavailable".into());
+        }
+        // Only a managed numeric filename can reach the filesystem.
+        let path = self.audio(id);
+        let staging = self.0.join(format!("{id}.deleting"));
+        let moved = match fs::rename(&path, &staging) {
+            Ok(()) => true,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => false,
+            Err(e) => return Err(e.into()),
+        };
+        if let Err(e) = tx.commit() {
+            if moved {
+                fs::rename(staging, path)?;
+            }
+            return Err(e.into());
+        }
+        if moved {
+            fs::remove_file(staging)?;
+        }
+        Ok(())
+    }
     pub fn edit(&self, id: i64, tags: Tags) -> Result<()> {
         if tags.title.trim().is_empty() {
             return Err("Enter a title".into());
@@ -190,7 +235,7 @@ mod tests {
         let art = vec![255, 216, 255, 217];
         let id = lib.import(&source, Some(art.clone()))?.id;
         assert_eq!(fs::read(&source)?, wav);
-        fs::remove_file(source)?;
+        fs::remove_file(&source)?;
         lib.edit(
             id,
             Tags {
@@ -212,6 +257,14 @@ mod tests {
         decoder.try_seek(std::time::Duration::from_millis(500))?;
         assert_eq!(decoder.next(), Some(0.0));
         drop(decoder);
+        fs::write(&source, &wav)?;
+        let other = reopened.import(&source, None)?.id;
+        reopened.reorder(vec![other, id])?;
+        assert_eq!(Library::open(reopened.0.clone())?.list()?[0].id, other);
+        reopened.delete(other)?;
+        assert!(!reopened.audio(other).exists());
+        assert_eq!(fs::read(&source)?, wav);
+        assert_eq!(reopened.list()?.len(), 1);
         fs::remove_dir_all(root)?;
         Ok(())
     }
