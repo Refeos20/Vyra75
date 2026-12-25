@@ -95,7 +95,11 @@ function highlight(force = false) {
 function layout() {
 	if (!visible || editing || !reader.clientWidth) return;
 	const cols = Math.min(4, Math.max(1, Math.floor(reader.clientWidth / 265)));
-	sheet.style.columnCount = String(automatic && blocks.length > 1 ? cols : 1);
+	sheet.style.columnCount = String(
+		automatic && (blocks.length > 1 || sheet.querySelector(".longVerse"))
+			? cols
+			: 1,
+	);
 	let size = font.valueAsNumber;
 	if (automatic) {
 		let lo = 11,
@@ -169,6 +173,8 @@ function renderReader() {
 			: "Select a song.";
 	for (const [heading, body] of blocks) {
 		const verse = document.createElement("section");
+		if (body.length > 550 || body.split("\n").length > 14)
+			verse.className = "longVerse";
 		if (heading) {
 			const label = document.createElement("strong");
 			label.textContent = heading;
@@ -338,6 +344,11 @@ add.onclick = () => {
 	draw();
 	list.lastElementChild?.querySelector("textarea")?.focus();
 };
+export function presentLyrics(values: Block[]) {
+	ready = true;
+	blocks = structuredClone(values);
+	draw();
+}
 async function load() {
 	const token = ++revision,
 		id = current;
@@ -349,18 +360,20 @@ async function load() {
 	add.disabled = true;
 	get("retryLyrics").hidden = true;
 	info.textContent = id ? "Loading…" : "Select a song";
-	if (!id || !visible) return;
+	if (!visible) return;
+	if (!id) {
+		renderReader();
+		return;
+	}
 	try {
 		const values =
 			dirty.get(id) ??
 			failed.get(id) ??
 			(await invoke<Block[]>("lyrics", { id }));
 		if (token !== revision) return;
-		ready = true;
-		blocks = structuredClone(values);
+		presentLyrics(values);
 		get("retryLyrics").hidden = !failed.has(id);
 		info.textContent = failed.has(id) ? "Unsaved changes" : "Autosave on";
-		draw();
 	} catch (e) {
 		if (token === revision) info.textContent = String(e);
 	}

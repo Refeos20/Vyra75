@@ -2202,6 +2202,9 @@ body.clipDrag #clipTab {
 		background 0.16s,
 		color 0.16s;
 }
+#verses .longVerse {
+	break-inside: auto;
+}
 #verses strong {
 	display: block;
 	color: var(--accent);
@@ -2251,12 +2254,12 @@ body.clipDrag #clipTab {
 	margin: 0;
 	overflow-wrap: anywhere;
 }
-#toolPanel #localImport label {
+#tools #toolPanel #localImport label {
 	display: flex;
 	align-items: center;
 	gap: 8px;
 	font-size: 13px;
 }
-#toolPanel #localImport input {
+#tools #toolPanel #localImport input {
 	flex: none;
 }

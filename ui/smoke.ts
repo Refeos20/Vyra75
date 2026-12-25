@@ -373,6 +373,34 @@ export async function inspectControls(expected: number) {
 			find("lyrics").clientWidth > find("toolPanel").clientWidth,
 		"Expanded lyrics",
 	);
+	const { presentLyrics, lyricsPosition } = await import("./lyrics.js");
+	presentLyrics([
+		["First", "Sample line", 0],
+		["Second", "More text", 3000],
+	]);
+	lyricsPosition(3.2);
+	requireState(
+		find("verses").lastElementChild?.classList.contains("singing") === true,
+		"Timed lyric highlight",
+	);
+	lyricsPosition(0.5);
+	requireState(
+		find("verses").firstElementChild?.classList.contains("singing") === true,
+		"Lyric rewind",
+	);
+	find("lyricEdit").click();
+	requireState(
+		visible("blocks") &&
+			!visible("readTools") &&
+			find("blocks").querySelectorAll(".cue").length === 2,
+		"Timed editor",
+	);
+	find("lyricEdit").click();
+	presentLyrics([["Test", "A short line\n".repeat(36), null]]);
+	requireState(
+		find("reader").scrollHeight <= find("reader").clientHeight + 1,
+		"Fit long lyric block",
+	);
 	find("lyricExpand").click();
 	requireState(
 		getComputedStyle(find("bpm")).textAlign === "center",

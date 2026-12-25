@@ -676,7 +676,7 @@ async function batch(paths: string[]) {
 					}
 				}
 				get("importResult").textContent =
-					`Imported ${t.tags.title}${t.tags.artist ? " · " + t.tags.artist : ""}${t.tags.bpm ? " · " + t.tags.bpm + " BPM" : ""}`;
+					`Imported ${[t.tags.title, t.tags.artist, t.tags.bpm ? `${t.tags.bpm} BPM` : ""].filter(Boolean).join(" · ")}`;
 				add(t);
 				await include(t);
 			} catch (err) {
