@@ -2,6 +2,32 @@ import { gridTempo } from "./lab.js";
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) =>
 	document.getElementById(id) as T;
+const save = get<HTMLButtonElement>("saveBpm");
+let tags: { bpm: number | null } | undefined;
+save.onclick = async () => {
+	const id = current,
+		track = tags,
+		value = bpm.valueAsNumber;
+	if (!id || !track || !bpm.validity.valid || !Number.isFinite(value)) return;
+	try {
+		await invoke("save_bpm", { id, bpm: value });
+		track.bpm = value;
+		if (id === current) note.textContent = "BPM saved";
+	} catch (e) {
+		if (id === current) note.textContent = String(e);
+	}
+};
+export function updateBpm(
+	id: number,
+	value: number | null,
+	track: { bpm: number | null },
+) {
+	tempos.delete(id);
+	if (current !== id) return;
+	current = undefined;
+	tempoTrack(id, track);
+	if (!value) send();
+}
 const bpm = get<HTMLInputElement>("bpm");
 const enabled = get<HTMLInputElement>("clickOn");
 const note = get("tempoInfo");
@@ -25,6 +51,8 @@ let busy = false;
 type Tempo = { value: number; offset: number; manual: boolean };
 const tempos = new Map<number, Tempo>();
 function send() {
+	save.disabled =
+		!current || !bpm.validity.valid || !Number.isFinite(bpm.valueAsNumber);
 	if (!current) return;
 	const value = bpm.valueAsNumber;
 	if (bpm.validity.valid && Number.isFinite(value)) gridTempo(value, offset);
@@ -68,6 +96,7 @@ async function scan(alternate = false) {
 		if (token !== version) return;
 		songKey.textContent = key ?? "Uncertain";
 		keys.set(id, songKey.textContent);
+		if (!alternate && tempos.has(id)) return;
 		if (!beat) {
 			note.textContent = "No steady beat found. Enter BPM manually.";
 			return;
@@ -95,15 +124,17 @@ async function scan(alternate = false) {
 }
 export function tempoPanel(visible: boolean) {
 	open = visible;
-	if (open && current && !tempos.has(current)) void scan();
+	if (open && current && !keys.has(current)) void scan();
 }
-export function tempoTrack(id?: number) {
+export function tempoTrack(id?: number, songTags?: { bpm: number | null }) {
+	tags = songTags;
 	if (id === current) return;
 	current = id;
 	songKey.textContent = id ? (keys.get(id) ?? "—") : "—";
 	version++;
 	busy = false;
 	bpm.value = "";
+	save.disabled = true;
 	offset = 0;
 	gridTempo(120, 0);
 	refresh.disabled = bpm.disabled = !id;
@@ -112,9 +143,14 @@ export function tempoTrack(id?: number) {
 		? "Enter BPM or detect the beat."
 		: "Select a song to detect its tempo.";
 	if (!id) return;
+	if (tags?.bpm && !tempos.has(id))
+		tempos.set(id, { value: tags.bpm, offset: 0, manual: true });
 	const saved = tempos.get(id);
-	if (saved) show(saved);
-	else if (open || enabled.checked || get<HTMLInputElement>("gridOn").checked)
+	if (saved) {
+		show(saved);
+		if (tags?.bpm === saved.value) note.textContent = "Saved tempo";
+		if (open && !keys.has(id)) void scan();
+	} else if (open || enabled.checked || get<HTMLInputElement>("gridOn").checked)
 		void scan();
 }
 refresh.onclick = () => void scan(true);

@@ -8,6 +8,7 @@ mod contour;
 mod dsp;
 mod key;
 mod library;
+mod lyrics;
 mod pitch;
 mod playlists;
 mod queue;
@@ -210,6 +211,9 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            lyrics::lyrics,
+            lyrics::save_lyrics,
+            lyrics::save_bpm,
             pick,
             import,
             list,

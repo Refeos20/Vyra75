@@ -16,6 +16,7 @@ pub struct Tags {
     pub artist: String,
     pub year: String,
     pub genre: String,
+    pub bpm: Option<f32>,
 }
 
 #[derive(Serialize, Debug)]
@@ -40,6 +41,7 @@ impl Library {
         )",
         )?;
         crate::playlists::setup(&library.db()?)?;
+        crate::lyrics::setup(&library.db()?)?;
         crate::stats::setup(&library.db()?)?;
         crate::arrange::setup(&library.db()?)?;
         Ok(library)
@@ -58,7 +60,7 @@ impl Library {
     pub fn list(&self) -> Result<Vec<Track>> {
         let db = self.db()?;
         let mut query = db.prepare(
-            "SELECT id,title,artist,year,genre,duration+coalesce((SELECT sum((b-a)*(passes-1)) FROM regions WHERE track=tracks.id),0)/1000.0,cover IS NOT NULL,song_volume,song_pan,banner IS NOT NULL FROM tracks ORDER BY ordinal IS NULL,ordinal,id",
+            "SELECT id,title,artist,year,genre,duration+coalesce((SELECT sum((b-a)*(passes-1)) FROM regions WHERE track=tracks.id),0)/1000.0,cover IS NOT NULL,song_volume,song_pan,banner IS NOT NULL,bpm FROM tracks ORDER BY ordinal IS NULL,ordinal,id",
         )?;
         let rows = query.query_map([], |r| {
             Ok(Track {
@@ -68,6 +70,7 @@ impl Library {
                     artist: r.get(2)?,
                     year: r.get(3)?,
                     genre: r.get(4)?,
+                    bpm: r.get(10)?,
                 },
                 duration: r.get(5)?,
                 cover: r.get(6)?,
@@ -155,6 +158,9 @@ impl Library {
         let update_banner = banner.is_some();
         let banner = banner.filter(|v| !v.is_empty());
         Self::validate_cover(&banner)?;
+        if tags.bpm.is_some_and(|v| !(30.0..=300.0).contains(&v)) {
+            return Err("Use 30–300 BPM.".into());
+        }
         if tags.title.trim().is_empty() {
             return Err("Enter a title".into());
         }
@@ -162,8 +168,8 @@ impl Library {
         let cover = cover.filter(|bytes| !bytes.is_empty());
         Self::validate_cover(&cover)?;
         if self.db()?.execute(
-            "UPDATE tracks SET title=?,artist=?,year=?,genre=?,cover=CASE WHEN ? THEN ? ELSE cover END,song_volume=?,song_pan=?,banner=CASE WHEN ? THEN ? ELSE banner END WHERE id=?",
-            params![tags.title.trim(), tags.artist, tags.year, tags.genre,change,cover,mix.map(|v|v[0]),mix.map(|v|v[1]),update_banner,banner,id],
+            "UPDATE tracks SET title=?,artist=?,year=?,genre=?,bpm=?,cover=CASE WHEN ? THEN ? ELSE cover END,song_volume=?,song_pan=?,banner=CASE WHEN ? THEN ? ELSE banner END WHERE id=?",
+            params![tags.title.trim(), tags.artist, tags.year, tags.genre,tags.bpm,change,cover,mix.map(|v|v[0]),mix.map(|v|v[1]),update_banner,banner,id],
         )? != 1
         {
             return Err("Track unavailable".into());
@@ -224,6 +230,7 @@ impl Library {
                     artist: String::new(),
                     year: String::new(),
                     genre: String::new(),
+                    bpm: None,
                 },
                 duration,
                 cover: cover.is_some(),
@@ -280,6 +287,7 @@ mod tests {
                 artist: "A".into(),
                 year: "2020".into(),
                 genre: "Jazz".into(),
+                bpm: Some(126.5),
             },
             None,
             Some([88, -20]),
@@ -291,6 +299,7 @@ mod tests {
         assert_eq!(reopened.list()?[0].duration, 1.3);
         assert_eq!(reopened.list()?[0].mix, Some([88, -20]));
         assert!(reopened.list()?[0].banner);
+        assert_eq!(reopened.list()?[0].tags.bpm, Some(126.5));
         let edits = crate::arrange::read(&reopened.db()?, id)?;
         assert_eq!(edits, cuts);
         let decoder = Decoder::try_from(File::open(reopened.audio(id))?)?;

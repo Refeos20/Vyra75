@@ -33,6 +33,7 @@ pub fn setup(db: &Connection) -> rusqlite::Result<()> {
         }
     }
     for (table, col, kind) in [
+        ("tracks", "bpm", "REAL"),
         ("tracks", "song_volume", "INTEGER"),
         ("tracks", "song_pan", "INTEGER"),
         ("tracks", "banner", "BLOB"),

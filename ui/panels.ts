@@ -1,5 +1,6 @@
 import { importClip, showClip } from "./clip.js";
 import { analyzer } from "./lab.js";
+import { lyricsPanel } from "./lyrics.js";
 import { visualContrast } from "./main.js";
 import { tempoPanel } from "./tempo.js";
 
@@ -52,6 +53,7 @@ function applyEffects() {
 let panel = "visual";
 function activate(name: string, preview = false) {
 	panel = name;
+	lyricsPanel(name === "lyrics");
 	showClip(name === "loops", preview);
 	tempoPanel(name === "tempo" || name === "timegrid");
 	if (timer !== undefined) {

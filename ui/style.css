@@ -1455,6 +1455,75 @@ body.drag #crop canvas {
 	height: 18px;
 	accent-color: var(--accent);
 }
+#lyrics .bus {
+	justify-content: space-between;
+}
+#lyricSong {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	min-width: 0;
+}
+#lyricState {
+	color: var(--muted);
+}
+#lyrics button,
+#saveBpm {
+	padding: 6px 9px;
+	font-size: 12px;
+	white-space: nowrap;
+}
+#blocks article {
+	padding: 9px;
+	margin: 10px 0;
+	border-radius: 12px;
+	background: var(--raised);
+	border: 1px solid var(--edge);
+}
+#lyrics #blocks article > div {
+	display: flex;
+	gap: 6px;
+}
+#blocks button:where(:first-child) {
+	touch-action: none;
+	cursor: grab;
+	color: var(--accent);
+}
+#lyrics #blocks input,
+#blocks textarea {
+	font: inherit;
+	color: inherit;
+	min-width: 0;
+	background: transparent;
+	border: 0;
+	padding: 5px;
+	width: 100%;
+}
+#lyrics #blocks input {
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--accent);
+}
+#blocks textarea {
+	resize: vertical;
+	min-height: 64px;
+	line-height: 1.55;
+	margin-top: 6px;
+	user-select: text;
+	font-size: 14px;
+}
+#blocks .moving {
+	opacity: 0.55;
+}
+#blocks .above {
+	box-shadow: 0 -3px var(--accent);
+}
+#blocks .below {
+	box-shadow: 0 3px var(--accent);
+}
+#editBpm {
+	width: 95px;
+}
 #songKey {
 	color: var(--accent);
 }
@@ -1754,7 +1823,7 @@ section.lab:is(#contour, #timegrid) canvas {
 @media (max-width: 830px) {
 	#tabs {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-		grid-template-rows: repeat(3, 1fr);
+		grid-template-rows: repeat(4, 1fr);
 		width: 108px;
 	}
 }

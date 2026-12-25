@@ -111,7 +111,10 @@ export async function convertVideo(
 		if (!w || !h || Math.max(w, h) > 1920 || w * h > 1920 * 1080)
 			throw Error("Choose a video up to 1080p.");
 		if (video.duration === Infinity) {
-			const change = waitVideo(video, "durationchange");
+			const change = Promise.all([
+				waitVideo(video, "durationchange"),
+				waitVideo(video, "seeked"),
+			]);
 			video.currentTime = 1e8;
 			await change;
 		}

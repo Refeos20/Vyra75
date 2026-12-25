@@ -344,6 +344,8 @@ export async function inspectControls(expected: number) {
 		"Audio target",
 	);
 	dragTarget("leave");
+	find("lyricsTab").click();
+	requireState(visible("addBlock") && visible("lyricState"), "Lyrics controls");
 	find("clipTab").click();
 	requireState(visible("clipStage") && visible("pickClip"), "Loops panel");
 	requireState(
@@ -428,12 +430,15 @@ async function inspectConversion() {
 			const image = new Image();
 			image.src = url;
 			await image.decode();
+			canvas.width = 160;
 			ctx.drawImage(image, 0, 0);
 			if (
 				image.naturalWidth !== 160 ||
 				ctx.getImageData(150, 80, 1, 1).data[2] < 150
 			)
-				throw Error("GIF pixels missing");
+				throw Error(
+					`GIF pixels missing (${ctx.getImageData(150, 80, 1, 1).data}, ${encoded.byteLength} bytes)`,
+				);
 		} finally {
 			URL.revokeObjectURL(url);
 		}

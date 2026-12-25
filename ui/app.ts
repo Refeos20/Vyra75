@@ -6,6 +6,7 @@ import { chooseCover, dropCover } from "./crop.js";
 import { grip } from "./drag.js";
 import { displayArt, spinArt } from "./focus.js";
 import { progress } from "./lab.js";
+import { lyricsTrack } from "./lyrics.js";
 import { time } from "./main.js";
 import {
 	type Command,
@@ -25,9 +26,15 @@ import {
 	visibleIds,
 } from "./playlists.js";
 import { studio } from "./studio.js";
-import { tempoTrack } from "./tempo.js";
+import { tempoTrack, updateBpm } from "./tempo.js";
 
-type Tags = { title: string; artist: string; genre: string; year: string };
+type Tags = {
+	bpm: number | null;
+	title: string;
+	artist: string;
+	genre: string;
+	year: string;
+};
 type Track = {
 	id: number;
 	tags: Tags;
@@ -302,6 +309,9 @@ get("changeCover").onclick = async () => {
 	displayCover(new Uint8Array(draft).buffer);
 };
 
+get("clearBpm").onclick = () => {
+	input("editBpm").value = "";
+};
 const songImage = bannerPicker("song");
 function add(t: Track) {
 	register(t);
@@ -323,7 +333,9 @@ function add(t: Track) {
 		refreshMixEditor();
 		startCover(t);
 		for (const [key, value] of Object.entries(t.tags))
-			(form.elements.namedItem(key) as HTMLInputElement).value = value;
+			(form.elements.namedItem(key) as HTMLInputElement).value = String(
+				value ?? "",
+			);
 		get("editError").textContent = "";
 		editor.showModal();
 	};
@@ -343,7 +355,10 @@ form.onsubmit = async (e) => {
 	e.preventDefault();
 	const t = editing;
 	if (!t) return;
-	const tags = Object.fromEntries(new FormData(form)) as Tags;
+	const tags = {
+		...Object.fromEntries(new FormData(form)),
+		bpm: input("editBpm").valueAsNumber || null,
+	} as Tags;
 	tags.title = tags.title.trim();
 	try {
 		const songMix: Track["mix"] = input("customMix").checked
@@ -364,7 +379,10 @@ form.onsubmit = async (e) => {
 		t.mix = songMix;
 		if (t === selected) displayMix();
 		if (draft !== undefined) t.cover = draft.length > 0;
+		const changed = t.tags.bpm !== tags.bpm;
 		t.tags = tags;
+		if (changed) updateBpm(t.id, tags.bpm, tags);
+		if (t === selected) lyricsTrack(t.id, tags.title);
 		render(t);
 		editor.close();
 	} catch (err) {
@@ -422,7 +440,9 @@ function update(status: Status) {
 	get<HTMLButtonElement>("prevSong").disabled = !status.id;
 	get<HTMLButtonElement>("nextSong").disabled =
 		!status.id && !status.pending?.length;
-	tempoTrack(status.id);
+	const song = status.id ? library.get(status.id) : undefined;
+	tempoTrack(status.id, song?.tags);
+	lyricsTrack(status.id, song?.tags.title);
 	progress(status.position);
 	if (status.mode && status.mode !== repeat) showMode(status.mode);
 	if (status.id && status.id !== selected?.id) {
@@ -630,6 +650,7 @@ async function checkRender() {
 		"contourTab",
 		"timegridTab",
 		"clipTab",
+		"lyricsTab",
 		"openStats",
 		"list",
 		"volume",
