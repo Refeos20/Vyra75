@@ -65,17 +65,31 @@ fn artwork(library: State<Library>, id: i64) -> Result<tauri::ipc::Response, Str
 
 #[tauri::command]
 fn edit(
+    player: State<Player>,
+    mix: Option<[i16; 2]>,
+    banner: Option<Vec<u8>>,
     library: State<Library>,
     id: i64,
     tags: Tags,
     cover: Option<Vec<u8>>,
 ) -> Result<(), String> {
-    library.edit(id, tags, cover).map_err(message)
+    library
+        .edit(id, tags, cover, mix, banner)
+        .map_err(message)?;
+    player.send(Action::RefreshMix(id, mix)).map(|_| ())
 }
 
 #[tauri::command]
-fn mix(player: State<Player>, volume: u16, boost: bool, balance: i16) {
-    player.levels.set(volume, boost, balance)
+async fn mix(
+    player: State<'_, Player>,
+    volume: u16,
+    boost: bool,
+    balance: i16,
+    id: Option<i64>,
+) -> Result<(), String> {
+    player
+        .send(Action::Mix(id, volume, boost, balance))
+        .map(|_| ())
 }
 
 #[tauri::command]

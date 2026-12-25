@@ -40,6 +40,7 @@ pub enum Control {
     Settings {
         direction: Direction,
         crossfade: bool,
+        overlap: f32,
     },
     Enqueue {
         id: i64,

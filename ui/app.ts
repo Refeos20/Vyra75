@@ -26,7 +26,14 @@ import { studio } from "./studio.js";
 import { tempoTrack } from "./tempo.js";
 
 type Tags = { title: string; artist: string; genre: string; year: string };
-type Track = { id: number; tags: Tags; duration: number; cover: boolean };
+type Track = {
+	id: number;
+	tags: Tags;
+	duration: number;
+	cover: boolean;
+	mix: [number, number] | null;
+	banner: boolean;
+};
 type Status = {
 	pending?: number[];
 	playing: boolean;
@@ -76,8 +83,15 @@ let selected: Track | undefined,
 	playing = false,
 	seeking = false,
 	busy = false;
+let dismiss: number | undefined;
 function note(error: unknown) {
-	get("notice").textContent = String(error);
+	clearTimeout(dismiss);
+	const notice = get("notice");
+	notice.textContent = String(error);
+	if (notice.textContent)
+		dismiss = window.setTimeout(() => {
+			notice.textContent = "";
+		}, 10000);
 }
 function el(tag: string, cls: string, text = "") {
 	const element = document.createElement(tag);
@@ -171,6 +185,7 @@ get("confirmDelete").onclick = async () => {
 		get("empty").hidden = count > 0 || scope() !== 0;
 		if (track === selected) {
 			selected = undefined;
+			displayMix();
 			const current = get("current");
 			const cover = current.querySelector(".cover");
 			if (cover) observer.unobserve(cover);
@@ -292,6 +307,12 @@ function add(t: Track) {
 	button.onclick = () => select(t);
 	edit.onclick = () => {
 		editing = t;
+		input("customMix").checked = !!t.mix;
+		input("trackBoost").checked = (t.mix?.[0] ?? defaults.volume) > 100;
+		input("trackVol").max = input("trackBoost").checked ? "500" : "100";
+		input("trackVol").value = String(t.mix?.[0] ?? defaults.volume);
+		input("trackPan").value = String(t.mix?.[1] ?? defaults.balance);
+		refreshMixEditor();
 		startCover(t);
 		for (const [key, value] of Object.entries(t.tags))
 			(form.elements.namedItem(key) as HTMLInputElement).value = value;
@@ -316,7 +337,12 @@ form.onsubmit = async (e) => {
 	const tags = Object.fromEntries(new FormData(form)) as Tags;
 	tags.title = tags.title.trim();
 	try {
-		await invoke("edit", { id: t.id, tags, cover: draft });
+		const songMix: Track["mix"] = input("customMix").checked
+			? [input("trackVol").valueAsNumber, input("trackPan").valueAsNumber]
+			: null;
+		await invoke("edit", { id: t.id, tags, cover: draft, mix: songMix });
+		t.mix = songMix;
+		if (t === selected) displayMix();
 		if (draft !== undefined) t.cover = draft.length > 0;
 		t.tags = tags;
 		render(t);
@@ -359,6 +385,7 @@ loop.onclick = async () => {
 function highlight(t: Track) {
 	list.querySelector(".active")?.classList.remove("active");
 	selected = t;
+	displayMix();
 	render(t);
 	const row = get(`row${t.id}`);
 	row.classList.add("active");
@@ -466,14 +493,43 @@ document.addEventListener("visibilitychange", schedulePoll);
 const volume = input("volume"),
 	boost = input("boost"),
 	pan = input("pan");
-function mix() {
+let defaults = { volume: 100, balance: 0, boost: false };
+function refreshMixEditor() {
+	const v = input("trackVol"),
+		p = input("trackPan");
+	v.max = input("trackBoost").checked ? "500" : "100";
+	get<HTMLFieldSetElement>("trackLevels").disabled =
+		!input("customMix").checked;
+	get("trackGain").textContent = `${v.value}%`;
+	get("trackSide").textContent = p.valueAsNumber
+		? `${p.valueAsNumber < 0 ? "L" : "R"} ${Math.abs(p.valueAsNumber)}`
+		: "Center";
+}
+for (const id of ["trackVol", "trackBoost", "trackPan", "customMix"])
+	input(id).oninput = refreshMixEditor;
+function displayMix() {
+	const custom = selected?.mix;
+	boost.checked = custom ? custom[0] > 100 : defaults.boost;
+	volume.max = boost.checked ? "500" : "100";
+	volume.value = String(custom?.[0] ?? defaults.volume);
+	pan.value = String(custom?.[1] ?? defaults.balance);
+	mixLabels();
+}
+function mixLabels() {
 	volume.max = boost.checked ? "500" : "100";
 	const balance = pan.valueAsNumber;
 	get("gain").textContent = `${volume.value}%`;
 	get("side").textContent = balance
 		? `${balance < 0 ? "L" : "R"} ${Math.abs(balance)}`
 		: "Center";
+}
+function mix() {
+	mixLabels();
+	const balance = pan.valueAsNumber;
+	if (!selected?.mix)
+		defaults = { volume: volume.valueAsNumber, balance, boost: boost.checked };
 	invoke("mix", {
+		id: selected?.id,
 		volume: volume.valueAsNumber,
 		boost: boost.checked,
 		balance,

@@ -106,7 +106,7 @@
 <canvas id="wave" role="img" aria-label="Stereo level history" width="720" height="150"></canvas>
 <label class="power" for="strength">Power<input type="range" min="0" max="100" step="1" id="strength" value="50" title="Low brings bars together. High emphasizes differences."><output id="strengthText">50%</output></label></section>
 <section hidden id="settings"><h2>Playback</h2><label>Play order<select id="direction"><option value="down">Down ↓</option><option value="up">Up ↑</option><option value="shuffle">Shuffle</option><option value="stop">Stop after song</option></select></label>
-<label>Crossfade <input type="checkbox" id="fade"></label><p>Overlap the end of one song with the next by up to 1 second.</p></section>
+<label>Crossfade <input type="checkbox" id="fade"></label><label>Overlap<input id="overlap" type="range" min="0.1" max="10" value="1" step="0.1"><output id="fadeTime">1.0 s</output></label><p>Limited to 40% of the outgoing song.</p></section>
 <section hidden id="queue"><div class="toolHeading">Up next<button type="button" id="clearQueue">Clear</button></div><div id="pending"></div><button type="button" id="nextQueued" class="primary">Play next now</button></section>
 </div></aside>
 <dialog id="deleteDialog"><h2>Delete song?</h2><p id="deleteName"></p><p>This removes the player’s copy, cover and playlist entries. Your original file stays untouched.</p><div role="alert" id="deleteError"></div><div class="actions"><button type="button" id="keep">Cancel</button><button type="button" id="confirmDelete">Delete from library</button></div></dialog><dialog id="stats"><div class="bus"><h2>Listening stats</h2><button type="button" id="closeStats">Close</button></div><p>Play 65% of a song to count one listen. ★ marks your most played.</p><div id="ranking"></div></dialog><dialog id="playlistEditor"><form id="playlistForm">
@@ -142,6 +142,10 @@
 <label>Artist<input name="artist" maxlength="250"></label>
 <label>Year<input name="year" inputmode="numeric" pattern="[0-9]{1,4}"></label>
 <label>Genre<input name="genre" maxlength="120"></label>
-<p id="editError" role="alert"></p>
+<fieldset id="trackLevels"><legend><label><input id="customMix" type="checkbox"> Use song volume and balance</label></legend>
+<label>Volume<input type="range" id="trackVol" min="0" max="100"><output id="trackGain"></output></label>
+<label><input type="checkbox" id="trackBoost"> Boost up to 500%</label>
+<label>Balance<input type="range" id="trackPan" min="-100" max="100"><output id="trackSide"></output></label>
+</fieldset><p id="editError" role="alert"></p>
 <div class="actions"><button id="close" type="button">Cancel</button><button class="primary" type="submit">Save changes</button></div></form></dialog>
 <script type="module" src="app.js"></script></body></html>

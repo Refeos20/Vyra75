@@ -265,7 +265,16 @@ applyEffects();
 const dir = get<HTMLSelectElement>("direction");
 dir.value = localStorage.getItem("direction") || "down";
 input("fade").checked = localStorage.getItem("fade") === "true";
+const overlap = input("overlap");
+overlap.value = localStorage.getItem("fadeLength") ?? "1";
+function fadeLabel() {
+	get("fadeTime").textContent = `${overlap.valueAsNumber.toFixed(1)} s`;
+	overlap.disabled = !active("fade");
+}
+overlap.oninput = fadeLabel;
+fadeLabel();
 export type Command = {
+	overlap?: number;
 	kind: string;
 	tenths?: number;
 	semitones?: number | null;
@@ -286,11 +295,14 @@ export async function connect(control: typeof send, name: typeof lookup) {
 			kind: "settings",
 			direction: dir.value,
 			crossfade: active("fade"),
+			overlap: overlap.valueAsNumber,
 		});
+		fadeLabel();
+		localStorage.setItem("fadeLength", overlap.value);
 		localStorage.setItem("direction", dir.value);
 		localStorage.setItem("fade", String(active("fade")));
 	};
-	dir.onchange = input("fade").onchange = save;
+	overlap.onchange = dir.onchange = input("fade").onchange = save;
 	get("clearQueue").onclick = () => send({ kind: "clear" });
 	get("nextQueued").onclick = () => send({ kind: "next" });
 	await save();

@@ -1774,3 +1774,28 @@ body.clipDrag #clipTab {
 		max-height: 74px;
 	}
 }
+#trackLevels {
+	margin: 12px 0;
+	padding: 8px 12px;
+	border: 1px solid var(--edge);
+	border-radius: 12px;
+}
+#trackLevels label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 6px 0;
+	font-size: 13px;
+}
+#trackLevels:disabled > label {
+	opacity: 0.5;
+}
+#editor,
+#playlistEditor {
+	max-height: 92vh;
+	overflow: auto;
+}
+#settings #overlap {
+	min-width: 60px;
+	margin-inline: 8px;
+}

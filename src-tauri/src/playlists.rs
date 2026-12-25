@@ -28,6 +28,21 @@ pub fn setup(db: &Connection) -> rusqlite::Result<()> {
             db.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN ordinal INTEGER"))?;
         }
     }
+    for (table, col, kind) in [
+        ("tracks", "song_volume", "INTEGER"),
+        ("tracks", "song_pan", "INTEGER"),
+        ("tracks", "banner", "BLOB"),
+        ("playlists", "banner", "BLOB"),
+    ] {
+        let exists: bool = db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info(?) WHERE name=?)",
+            [table, col],
+            |r| r.get(0),
+        )?;
+        if !exists {
+            db.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {col} {kind}"))?;
+        }
+    }
     Ok(())
 }
 

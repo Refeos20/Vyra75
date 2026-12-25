@@ -131,7 +131,9 @@ function edit(p?: Playlist) {
 	get("removePlaylist").textContent = "Delete";
 	get("playlistError").textContent = "";
 	title.value = p?.name ?? "";
-	color.value = p?.color ?? "#b493ff";
+	color.value =
+		p?.color ??
+		`#${Array.from({ length: 3 }, () => Math.floor(85 + Math.random() * 171).toString(16)).join("")}`;
 	const ids = new Set(p?.tracks);
 	members.replaceChildren();
 	if (!tracks.size) members.textContent = "Import audio to add tracks later.";

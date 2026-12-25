@@ -4,6 +4,7 @@ use crate::{
     rate::{Clock, Frames, Rate},
 };
 use rodio::{Decoder, OutputStream, OutputStreamBuilder, Sink, Source};
+use rusqlite::OptionalExtension;
 use serde::Serialize;
 use std::{
     fs::File,
@@ -99,6 +100,7 @@ fn add_click(l: f32, r: f32, click: f32) -> (f32, f32) {
     (l * factor + click, r * factor + click)
 }
 struct Stereo<S> {
+    stream_mix: Arc<Levels>,
     contour: crate::contour::Contour,
     timegrid: crate::timegrid::Grid,
     grid: Arc<crate::tempo::Grid>,
@@ -136,7 +138,7 @@ impl<S: Source> Iterator for Stereo<S> {
             * self.levels.6.load(Ordering::Relaxed) as f32
             / 50.;
         let (l, r) = self
-            .levels
+            .stream_mix
             .frame(left, right, &mut self.limit, self.release);
         let (l, r) = add_click(l, r, click);
         self.envelope.push(&self.levels, l, r);
@@ -184,6 +186,8 @@ pub struct Status {
 }
 
 pub enum Action {
+    Mix(Option<i64>, u16, bool, i16),
+    RefreshMix(i64, Option<[i16; 2]>),
     Audition(Library, Option<i64>, Vec<crate::arrange::Region>, u64, u64),
     Control(Library, Control),
     Load(Library, i64, Vec<i64>),
@@ -253,6 +257,9 @@ struct Session {
     listen: Option<crate::stats::Listen>,
     tail: Option<crate::stats::Listen>,
     crossfade: bool,
+    overlap: f32,
+    stream_mix: Arc<Levels>,
+    custom_mix: bool,
     fading: Option<(Sink, f32)>,
     duration: f32,
     sink: Option<Sink>,
@@ -263,8 +270,13 @@ struct Session {
     running: bool,
     failure: Option<String>,
 }
-fn overlap_seconds(duration: f32) -> f32 {
-    1.0_f32.min(duration * 0.4)
+fn overlap_seconds(duration: f32, seconds: f32) -> f32 {
+    (if seconds > 0. {
+        seconds.clamp(0.1, 10.)
+    } else {
+        1.
+    })
+    .min(duration * 0.4)
 }
 fn fade_levels(elapsed: f32, length: f32) -> (f32, f32) {
     let incoming = (elapsed / length.max(0.001)).clamp(0.0, 1.0);
@@ -291,7 +303,7 @@ impl Session {
         let position = self.clock.seconds() as f32;
         let speed = self.rate.factor();
         let lead = if self.crossfade && self.queue.next(false).is_some() {
-            overlap_seconds(self.duration / self.rate.factor())
+            overlap_seconds(self.duration / self.rate.factor(), self.overlap)
         } else {
             0.0
         };
@@ -328,7 +340,7 @@ impl Session {
             && self.duration > 0.0
             && remaining > 0.0
             && remaining / self.rate.factor()
-                <= overlap_seconds(self.duration / self.rate.factor())
+                <= overlap_seconds(self.duration / self.rate.factor(), self.overlap)
             && self.queue.next(false).is_some();
         if ended || overlap {
             self.running = false;
@@ -365,7 +377,9 @@ impl Session {
             Control::Settings {
                 direction,
                 crossfade,
+                overlap,
             } => {
+                self.overlap = overlap;
                 self.queue.direction(direction);
                 self.crossfade = crossfade;
                 if !crossfade {
@@ -398,6 +412,16 @@ impl Session {
         Ok(())
     }
 
+    fn apply_mix(&mut self, levels: &Levels, mix: Option<[i16; 2]>) {
+        self.custom_mix = mix.is_some();
+        if let Some([volume, pan]) = mix {
+            self.stream_mix.set(volume as u16, volume > 100, pan)
+        } else {
+            self.stream_mix
+                .0
+                .store(levels.0.load(Ordering::Relaxed), Ordering::Relaxed)
+        }
+    }
     fn load(&mut self, id: i64, levels: &Arc<Levels>, autoplay: bool) -> Result<()> {
         self.sink = None;
         self.running = false;
@@ -438,7 +462,21 @@ impl Session {
             self.grid = Arc::default();
             self.grid_id = Some(id);
         }
+        let mix = self
+            .library
+            .as_ref()
+            .ok_or("Missing library")?
+            .db()?
+            .query_row(
+                "SELECT song_volume,song_pan FROM tracks WHERE id=? AND song_volume IS NOT NULL",
+                [id],
+                |row| Ok([row.get(0)?, row.get(1)?]),
+            )
+            .optional()?;
+        self.stream_mix = Arc::default();
+        self.apply_mix(levels, mix);
         sink.append(Stereo {
+            stream_mix: self.stream_mix.clone(),
             contour: Default::default(),
             timegrid: crate::timegrid::Grid::new(source.input.sample_rate()),
             grid: self.grid.clone(),
@@ -538,6 +576,19 @@ impl Session {
                     self.running = false;
                 }
             }
+            Action::Mix(id, v, b, p) => {
+                if id == self.queue.current {
+                    self.stream_mix.set(v, b, p);
+                    if !self.custom_mix || id.is_none() {
+                        levels.set(v, b, p)
+                    }
+                }
+            }
+            Action::RefreshMix(id, mix) => {
+                if self.queue.current == Some(id) {
+                    self.apply_mix(levels, mix)
+                }
+            }
             Action::Status => {}
         }
         Ok(Status {
@@ -626,8 +677,9 @@ mod tests {
     }
     #[test]
     fn fade_and_meter() {
-        assert_eq!(overlap_seconds(180.0), 1.0);
-        assert_eq!(overlap_seconds(1.0), 0.4);
+        assert_eq!(overlap_seconds(180.0, 0.), 1.0);
+        assert_eq!(overlap_seconds(1.0, 1.), 0.4);
+        assert_eq!(overlap_seconds(180., 7.), 7.);
         assert_eq!(fade_levels(0.0, 1.0), (1.0, 0.0));
         assert_eq!(fade_levels(0.5, 1.0), (0.5, 0.5));
         assert_eq!(fade_levels(1.2, 1.0), (0.0, 1.0));
@@ -637,6 +689,22 @@ mod tests {
         levels.record(0.4, 0.5);
         assert_eq!(levels.meter(true), [0.75, 0.5]);
         assert_eq!(levels.meter(false), [0.0, 0.0]);
+    }
+    #[test]
+    fn custom_mix_restores_default() {
+        let levels = Arc::new(Levels::default());
+        levels.set(60, false, 24);
+        let mut s = Session::default();
+        s.queue.select(1, vec![1, 2]);
+        s.apply_mix(&levels, Some([70, -50]));
+        assert_ne!(
+            s.stream_mix.0.load(Ordering::Relaxed),
+            levels.0.load(Ordering::Relaxed)
+        );
+        s.apply(Action::Mix(Some(1), 15, false, 0), &levels)
+            .unwrap();
+        s.apply_mix(&levels, None);
+        assert_eq!(s.stream_mix.0.load(Ordering::Relaxed), (124 << 16) | 60);
     }
     #[test]
     fn separate_click() {
