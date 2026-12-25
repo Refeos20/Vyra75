@@ -279,7 +279,7 @@ async function checkRender() {
 			!point ||
 			!element.contains(point)
 		)
-			throw Error("Control not visible: " + id);
+			throw Error(`Control not visible: ${id}`);
 		return id;
 	});
 	const background = getComputedStyle(document.documentElement).backgroundColor;
@@ -298,10 +298,11 @@ async function checkRender() {
 }
 async function startup() {
 	await init();
+	if (!PerformanceObserver.supportedEntryTypes.includes("paint")) return;
 	const observer = new PerformanceObserver((entries) => {
 		if (entries.getEntriesByName("first-contentful-paint").length) {
 			observer.disconnect();
-			requestAnimationFrame(() => checkRender().catch(note));
+			requestAnimationFrame(() => checkRender().catch(console.error));
 		}
 	});
 	observer.observe({ type: "paint", buffered: true });

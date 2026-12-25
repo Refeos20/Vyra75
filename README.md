@@ -32,3 +32,14 @@ On this workstation, Visual Studio 2019 produced an intermittent LNK1000 error. 
 If Git flags the sandbox-created repository owner, use `git -c safe.directory=D:/Vyra75 status` in this checkout. This applies only to that command.
 
 The integrated development build passed TypeScript, Biome, rustfmt, Clippy, two frontend tests and two Rust tests. A startup check confirmed SQLite initialization. Desktop interaction and listening checks in PLAN.md remain manual.
+
+## Window startup check
+
+After building, run this from the repository root in PowerShell to check the actual WebView2 page. The debug-only smoke test exits after the library loads, drag-and-drop registers, WebView2 reports a styled first paint, and the five main controls pass hit testing. An ordinary launch stays open.
+
+```powershell
+$p = Start-Process .\src-tauri\target\debug\vyra75.exe -ArgumentList '--smoke-test' -RedirectStandardError "$PWD\paint.log" -PassThru
+if (!$p.WaitForExit(90000)) { throw "No render acknowledgement within 90 seconds. Inspect paint.log and the window." }
+if ($p.ExitCode -ne 0 -or !(Select-String -Quiet -Path paint.log -Pattern 'Vyra75 painted:')) { throw "Render check failed. Inspect paint.log." }
+Get-Content paint.log
+```

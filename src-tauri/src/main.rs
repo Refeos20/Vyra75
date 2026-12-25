@@ -1,4 +1,4 @@
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![windows_subsystem = "windows"]
 #![forbid(unsafe_code)]
 
 mod audio;
@@ -81,7 +81,7 @@ async fn transport(
 #[tauri::command]
 fn rendered(app: tauri::AppHandle, detail: String) {
     eprintln!("Vyra75 painted: {detail}");
-    if cfg!(debug_assertions) && std::env::var_os("VYRA75_SMOKE_TEST").is_some() {
+    if cfg!(debug_assertions) && std::env::args_os().any(|arg| arg == "--smoke-test") {
         app.exit(0);
     }
 }
@@ -91,7 +91,16 @@ fn main() {
     eprintln!("Starting Vyra75");
     tauri::Builder::default()
         .manage(Player::start())
-        .on_page_load(move |_, page| eprintln!("Page {:?} at {:?}", page.event(), start.elapsed()))
+        .on_page_load(move |webview, page| {
+            if matches!(page.event(), tauri::webview::PageLoadEvent::Finished) {
+                // Wait for the embedded document and stylesheet before exposing WebView2.
+                if let Err(error) = webview.window().show() {
+                    eprintln!("Could not show Vyra75: {error}");
+                } else {
+                    eprintln!("Page loaded, window shown at {:?}", start.elapsed());
+                }
+            }
+        })
         .setup(move |app| {
             eprintln!("WebView initialized at {:?}", start.elapsed());
             app.manage(
