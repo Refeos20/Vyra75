@@ -13,6 +13,7 @@ import {
 	visibleIds,
 } from "./playlists.js";
 import { studio } from "./studio.js";
+import { tempoTrack } from "./tempo.js";
 
 type Tags = { title: string; artist: string; genre: string; year: string };
 type Track = { id: number; tags: Tags; duration: number; cover: boolean };
@@ -335,6 +336,7 @@ function highlight(t: Track) {
 	get("total").textContent = t.duration ? time(t.duration) : "—";
 }
 function update(status: Status) {
+	tempoTrack(status.id);
 	if (status.mode && status.mode !== repeat) showMode(status.mode);
 	if (status.id && status.id !== selected?.id) {
 		const track = library.get(status.id);
@@ -509,6 +511,7 @@ async function checkRender() {
 		"settingsTab",
 		"speedTab",
 		"rackTab",
+		"tempoTab",
 		"openStats",
 		"list",
 		"volume",

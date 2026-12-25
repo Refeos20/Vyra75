@@ -10,6 +10,7 @@ mod queue;
 mod rate;
 mod spectrum;
 mod stats;
+mod tempo;
 use audio::{Action, Player, Status};
 use library::{Library, Tags, Track};
 use tauri::{Manager, State};
@@ -189,6 +190,7 @@ fn main() {
             dsp::presets,
             stats::statistics,
             spectrum::spectrum,
+            tempo::analyze_bpm,
             playlists::playlists,
             playlists::save_playlist,
             playlists::delete_playlist,

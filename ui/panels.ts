@@ -1,4 +1,5 @@
 import { visualContrast } from "./main.js";
+import { tempoPanel } from "./tempo.js";
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) =>
 	document.getElementById(id) as T;
@@ -38,6 +39,7 @@ function applyEffects() {
 let panel = "visual";
 function activate(name: string) {
 	panel = name;
+	tempoPanel(name === "tempo");
 	for (const tab of tabs) {
 		const id = tab.dataset.panel as string;
 		tab.setAttribute("aria-pressed", String(name === id));

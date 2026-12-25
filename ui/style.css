@@ -1396,3 +1396,44 @@ body.drag #crop canvas {
 #resetPitch {
 	padding: 6px 10px;
 }
+#tempo .bus h2 {
+	margin: 0;
+}
+#detect {
+	font-size: 13px;
+	padding: 7px 10px;
+}
+.tempoValue {
+	display: flex;
+	align-items: baseline;
+	justify-content: center;
+	gap: 8px;
+	margin: 18px 0 0;
+	color: var(--accent);
+}
+#bpm {
+	font: 600 32px system-ui;
+	width: 138px;
+	text-align: right;
+	color: var(--accent);
+	border: 1px solid var(--edge);
+	background: var(--tint);
+	border-radius: 12px;
+	padding: 6px;
+}
+#tempoInfo {
+	font-size: 13px;
+	color: var(--muted);
+	text-align: center;
+	line-height: 1.5;
+}
+#tempo label.bus {
+	padding-top: 12px;
+	border-top: 1px solid var(--edge);
+	font-size: 14px;
+}
+#clickOn {
+	width: 18px;
+	height: 18px;
+	accent-color: var(--accent);
+}

@@ -25,6 +25,11 @@ pub enum Direction {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Control {
+    Beat {
+        id: i64,
+        bpm: f32,
+        offset: f32,
+    },
     Pitch {
         semitones: Option<i16>,
     },

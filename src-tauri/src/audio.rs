@@ -87,6 +87,8 @@ impl Envelope {
 }
 
 struct Stereo<S> {
+    grid: Arc<crate::tempo::Grid>,
+    click: crate::tempo::Click,
     rack: crate::dsp::Rack,
     envelope: Envelope,
     source: Frames<S>,
@@ -103,9 +105,13 @@ impl<S: Source> Iterator for Stereo<S> {
             return Some(sample);
         }
         let [left, right] = self.rack.process(&self.levels.3, self.source.next_pair()?);
+        let hz = self.sample_rate();
+        let click = self
+            .click
+            .sample(&self.grid, self.source.clock.seconds(), hz);
         let (l, r) = self
             .levels
-            .frame(left, right, &mut self.limit, self.release);
+            .frame(left + click, right + click, &mut self.limit, self.release);
         self.envelope.push(&self.levels, l, r);
         if self.levels.5.load(Ordering::Relaxed) {
             self.levels.4.push((l + r) * 0.5, self.sample_rate())
@@ -130,6 +136,7 @@ impl<S: Source> Source for Stereo<S> {
     fn try_seek(&mut self, pos: Duration) -> std::result::Result<(), rodio::source::SeekError> {
         self.source.seek(pos)?;
         self.rack.reset();
+        self.click = Default::default();
         self.envelope = Envelope::default();
         self.right = None;
         self.limit = 1.0;
@@ -208,6 +215,8 @@ impl Player {
 
 #[derive(Default)]
 struct Session {
+    grid: Arc<crate::tempo::Grid>,
+    grid_id: Option<i64>,
     rate: Arc<Rate>,
     clock: Clock,
     listen: Option<crate::stats::Listen>,
@@ -309,6 +318,11 @@ impl Session {
 
     fn control(&mut self, cmd: Control, levels: &Arc<Levels>) -> Result<()> {
         match cmd {
+            Control::Beat { id, bpm, offset } => {
+                if self.grid_id == Some(id) {
+                    self.grid.set(bpm, offset)
+                }
+            }
             Control::Pitch { semitones } => self.rate.pitch(semitones),
             Control::Speed { tenths } => self.rate.set(tenths),
             Control::Settings {
@@ -379,7 +393,14 @@ impl Session {
                 .unwrap_or_default()
                 .as_secs_f64(),
         ));
+        if self.grid_id != Some(id) {
+            self.grid.set(0., 0.);
+            self.grid = Arc::default();
+            self.grid_id = Some(id);
+        }
         sink.append(Stereo {
+            grid: self.grid.clone(),
+            click: Default::default(),
             rack: crate::dsp::Rack::new(source.input.sample_rate()),
             envelope: Envelope::default(),
             source,

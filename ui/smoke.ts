@@ -196,6 +196,11 @@ export async function inspectControls(expected: number) {
 		"New playlist form failed",
 	);
 	find("cancelPlaylist").click();
+	find("tempoTab").click();
+	requireState(
+		visible("bpm") && visible("clickOn") && visible("detect"),
+		"Tempo panel",
+	);
 	find("rackTab").click();
 	requireState(
 		visible("pad") && find("chain").querySelectorAll("input").length === 6,
@@ -226,6 +231,7 @@ export async function inspectControls(expected: number) {
 		visual: true,
 		speed: true,
 		studio: true,
+		tempo: true,
 		contextMenu: false,
 		art: art.naturalWidth,
 		hue: true,
