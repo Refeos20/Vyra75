@@ -20,6 +20,8 @@ pub struct Levels(
     std::sync::atomic::AtomicBool,
     [AtomicU32; 2],
     pub crate::dsp::Controls,
+    pub crate::spectrum::Spectrum,
+    pub std::sync::atomic::AtomicBool,
 );
 impl Levels {
     pub fn meter(&self, enabled: bool) -> [f32; 2] {
@@ -105,6 +107,9 @@ impl<S: Source> Iterator for Stereo<S> {
             .levels
             .frame(left, right, &mut self.limit, self.release);
         self.envelope.push(&self.levels, l, r);
+        if self.levels.5.load(Ordering::Relaxed) {
+            self.levels.4.push((l + r) * 0.5, self.sample_rate())
+        }
         self.right = Some(r);
         Some(l)
     }

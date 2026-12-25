@@ -58,6 +58,7 @@ const strength = input("strength");
 const readings = new Float32Array(84);
 const heights = new Float32Array(readings.length);
 let head = 0;
+const bands = new Float32Array(42);
 mode.value =
 	localStorage.getItem("waveMode") === "ground" ? "ground" : "center";
 strength.value = localStorage.getItem("strength") ?? "50";
@@ -76,7 +77,8 @@ function draw() {
 		const l = heights[j];
 		const r = heights[j + 1];
 		const top = ground
-			? (h - 5) * (1 - Math.max(l, r))
+			? (h - 5) *
+				(1 - Math.min(1, bands[i] * (0.35 + strength.valueAsNumber / 60)))
 			: ((h - 5) * (1 - l)) / 2;
 		const bottom = ground ? h : (h + 5) / 2 + (r * (h - 5)) / 2;
 		ctx.roundRect(step * i + margin, top, step - 2 * margin, bottom - top, 5);
@@ -93,7 +95,14 @@ function adjust() {
 }
 strength.oninput = adjust;
 strength.onchange = () => localStorage.setItem("strength", strength.value);
-mode.oninput = draw;
+mode.oninput = () => {
+	readings.fill(0);
+	bands.fill(0);
+	void invoke(mode.value === "ground" ? "meter" : "spectrum", {
+		enabled: false,
+	}).catch(console.error);
+	draw();
+};
 mode.onchange = () => {
 	localStorage.setItem("waveMode", mode.value);
 	draw();
@@ -108,8 +117,20 @@ async function sample() {
 	if (sampling) return;
 	sampling = true;
 	try {
-		const data = await invoke<number[]>("meter", { enabled: true });
+		const ground = mode.value === "ground";
+		const data = await invoke<number[]>(ground ? "spectrum" : "meter", {
+			enabled: true,
+		});
+		if (ground !== (mode.value === "ground")) return;
 		if (timer !== undefined) {
+			if (ground) {
+				for (let i = 0; i < 42; i++) {
+					const target = Math.min(1, Math.log1p(data[i] * 250) / 5);
+					bands[i] += (target - bands[i]) * (target > bands[i] ? 0.85 : 0.42);
+				}
+				draw();
+				return;
+			}
 			readings.set(data, head);
 			head = (head + 2) % readings.length;
 			draw();
@@ -131,6 +152,8 @@ function refreshMeter() {
 		clearInterval(timer);
 		timer = undefined;
 		invoke("meter", { enabled: false }).catch(console.error);
+		invoke("spectrum", { enabled: false }).catch(console.error);
+		bands.fill(0);
 		readings.fill(0);
 		draw();
 	}

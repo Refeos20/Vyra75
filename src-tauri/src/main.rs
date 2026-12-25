@@ -7,6 +7,7 @@ mod library;
 mod playlists;
 mod queue;
 mod rate;
+mod spectrum;
 mod stats;
 use audio::{Action, Player, Status};
 use library::{Library, Tags, Track};
@@ -186,6 +187,7 @@ fn main() {
             dsp::set_fx,
             dsp::presets,
             stats::statistics,
+            spectrum::spectrum,
             playlists::playlists,
             playlists::save_playlist,
             playlists::delete_playlist,
