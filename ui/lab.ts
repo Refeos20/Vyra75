@@ -62,7 +62,7 @@ const nodes = buttons("nodes", 7, (i) => {
 });
 const shape = select("shape"),
 	freq = input("freq"),
-	gain = input("gain"),
+	gain = input("eqGain"),
 	quality = input("quality");
 const fx = (f: number) => Math.log10(f / 20) / 3;
 const hz = (x: number) => Math.round(20 * 1000 ** x);
@@ -386,3 +386,87 @@ export function analyzer(values: number[]) {
 	drawEq();
 }
 renderGrid();
+
+const eqBank = select("eqBank"),
+	eqName = input("eqName");
+const eqMessage = get("eqMessage");
+const presets = new Map<string, number[][]>();
+try {
+	for (const [name, value] of JSON.parse(
+		localStorage.getItem("contourPresets") ?? "[]",
+	)) {
+		if (
+			typeof name === "string" &&
+			Array.isArray(value) &&
+			value.length === 7 &&
+			value.every(
+				(b) => Array.isArray(b) && b.length === 4 && b.every(Number.isFinite),
+			)
+		)
+			presets.set(name, value);
+	}
+} catch {
+	eqMessage.textContent = "Could not read saved presets.";
+}
+function refreshPresets(name = "") {
+	eqBank.replaceChildren(
+		new Option("Load preset…", ""),
+		...Array.from(presets.keys())
+			.sort()
+			.map((n) => new Option(n, n)),
+	);
+	eqName.value = eqBank.value = name;
+	get<HTMLButtonElement>("deleteEq").disabled = !name;
+}
+function persistEq(name: string, message: string) {
+	try {
+		localStorage.setItem("contourPresets", JSON.stringify(Array.from(presets)));
+		refreshPresets(name);
+		eqMessage.textContent = message;
+	} catch {
+		eqMessage.textContent = "Could not save your presets.";
+	}
+}
+eqBank.onchange = () => {
+	const value = presets.get(eqBank.value);
+	refreshPresets(eqBank.value);
+	eqMessage.textContent = "";
+	if (value) {
+		bands = value.map((b) => b.slice());
+		input("eqOn").checked = true;
+		renderEq();
+	}
+};
+eqName.oninput = () => {
+	eqMessage.textContent = "";
+};
+get("saveEq").onclick = () => {
+	const name = eqName.value.trim();
+	if (!name) {
+		eqName.focus();
+		eqMessage.textContent = "Name your preset first.";
+		return;
+	}
+	if (
+		presets.has(name) &&
+		eqMessage.textContent !== "Save again to replace this preset."
+	) {
+		eqMessage.textContent = "Save again to replace this preset.";
+		return;
+	}
+	presets.set(
+		name,
+		bands.map((b) => b.slice()),
+	);
+	persistEq(name, "Saved");
+};
+get("deleteEq").onclick = () => {
+	if (!eqBank.value) return;
+	if (eqMessage.textContent !== "Delete again to confirm.") {
+		eqMessage.textContent = "Delete again to confirm.";
+		return;
+	}
+	presets.delete(eqBank.value);
+	persistEq("", "Deleted");
+};
+refreshPresets();

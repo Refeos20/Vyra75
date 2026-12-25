@@ -1568,3 +1568,20 @@ section.lab:is(#contour, #timegrid) canvas {
 		max-height: 170px;
 	}
 }
+#eqName {
+	min-width: 60px;
+	flex: 1;
+	background: var(--surface);
+	border: 1px solid var(--edge);
+	color: inherit;
+	border-radius: 8px;
+	padding: 7px;
+	font-size: 12px;
+}
+#eqMessage:empty {
+	display: none;
+}
+#contour output {
+	width: auto;
+	white-space: nowrap;
+}

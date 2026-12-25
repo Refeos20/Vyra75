@@ -197,6 +197,19 @@ export async function inspectControls(expected: number) {
 	);
 	find("cancelPlaylist").click();
 	find("contourTab").click();
+	const ids = Array.from(document.querySelectorAll("[id]"), (el) => el.id);
+	requireState(new Set(ids).size === ids.length, "Duplicate IDs");
+	const master = find("gain").textContent;
+	const eqGain = find("eqGain") as HTMLInputElement;
+	eqGain.value = "40";
+	eqGain.dispatchEvent(new Event("input"));
+	requireState(
+		find("gain").textContent === master &&
+			find("dbValue").textContent === "4.0 dB" &&
+			visible("saveEq"),
+		"Independent EQ gain",
+	);
+	find("flat").click();
 	const eqResponse = await window.__TAURI__.core.invoke<number[]>("contour", {
 		bands: Array.from({ length: 7 }, () => [1000, 180, 90, 1]),
 	});

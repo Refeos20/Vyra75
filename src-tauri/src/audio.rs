@@ -89,6 +89,15 @@ impl Envelope {
     }
 }
 
+// The click bypasses track level, pan and effects. Reserve only the
+// instantaneous headroom necessary for it, with shared stereo attenuation.
+fn add_click(l: f32, r: f32, click: f32) -> (f32, f32) {
+    if click == 0. {
+        return (l, r);
+    }
+    let factor = (1. - click.abs()) / l.abs().max(r.abs()).max(1. - click.abs());
+    (l * factor + click, r * factor + click)
+}
 struct Stereo<S> {
     contour: crate::contour::Contour,
     timegrid: crate::timegrid::Grid,
@@ -128,7 +137,8 @@ impl<S: Source> Iterator for Stereo<S> {
             / 50.;
         let (l, r) = self
             .levels
-            .frame(left + click, right + click, &mut self.limit, self.release);
+            .frame(left, right, &mut self.limit, self.release);
+        let (l, r) = add_click(l, r, click);
         self.envelope.push(&self.levels, l, r);
         if self.levels.5.load(Ordering::Relaxed) {
             self.levels.4.push((l + r) * 0.5, self.sample_rate())
@@ -588,6 +598,15 @@ mod tests {
         levels.record(0.4, 0.5);
         assert_eq!(levels.meter(true), [0.75, 0.5]);
         assert_eq!(levels.meter(false), [0.0, 0.0]);
+    }
+    #[test]
+    fn separate_click() {
+        let levels = Levels::default();
+        levels.set(0, false, 100);
+        let (l, r) = levels.frame(0.7, -0.5, &mut 1., 0.01);
+        assert_eq!(add_click(l, r, 0.2), (0.2, 0.2));
+        assert_eq!(add_click(0.1, 0., 0.2), (0.3, 0.2));
+        assert_eq!(add_click(1., -1., 0.4).0, 1.);
     }
     #[test]
     fn balance_gain_and_limiter() {

@@ -40,11 +40,14 @@
 <div id="toolPanel">
 <section class="lab" id="contour" hidden>
 <div class="bus"><h2>Contour</h2><label><input id="eqOn" type="checkbox" checked> EQ on</label><button id="flat" type="button">Flat</button></div>
+<div class="bus"><select id="eqBank" aria-label="Contour presets"></select><button id="deleteEq" type="button">Delete</button></div>
+<div class="bus"><input id="eqName" maxlength="60" placeholder="Preset name" aria-label="Contour preset name"><button id="saveEq" type="button">Save</button></div>
+<small role="status" id="eqMessage"></small>
 <canvas id="curve" width="720" height="400" aria-label="Equalizer response. Drag a band for gain and frequency, scroll for Q."></canvas>
 <div id="nodes"></div>
 <div class="bus"><select id="shape" aria-label="Band type"><option>Off</option><option>Bell</option><option>Low shelf</option><option>High shelf</option><option>High pass</option><option>Low pass</option><option>Notch</option></select><button id="zeroBand" type="button">Reset band</button></div>
 <label>Frequency<input id="freq" type="range" min="0" max="1000"><output id="hzValue"></output></label>
-<label>Gain<input id="gain" type="range" min="-180" max="180"><output id="dbValue"></output></label>
+<label>Gain<input id="eqGain" type="range" min="-180" max="180"><output id="dbValue"></output></label>
 <label>Q<input id="quality" type="range" min="0" max="1000"><output id="qValue"></output></label>
 </section>
 <section class="lab" id="timegrid" hidden>
