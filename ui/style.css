@@ -1218,7 +1218,7 @@ body.drag #crop canvas {
 	border-color: var(--edge);
 	background: var(--surface);
 }
-#openStats svg {
+#openStats svg[aria-hidden] {
 	height: 18px;
 	width: 18px;
 	stroke: var(--accent);
@@ -1316,7 +1316,7 @@ body.drag #crop canvas {
 #chain div:has([aria-pressed="true"]) {
 	border-color: var(--accent);
 }
-#chain input {
+#chain input[type="checkbox"] {
 	margin: 3px;
 	accent-color: var(--accent);
 	cursor: pointer;
@@ -1368,7 +1368,7 @@ body.drag #crop canvas {
 		gap: 3px;
 	}
 	#tabs button span,
-	#openStats span {
+	header #openStats span {
 		display: none;
 	}
 	#tabs button {

@@ -8,10 +8,7 @@ pub struct Controls([AtomicU32; 6]);
 impl Controls {
     fn set(&self, data: Params) {
         for (slot, chunk) in self.0.iter().zip(data.as_chunks::<4>().0) {
-            slot.store(
-                u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]),
-                Ordering::Relaxed,
-            );
+            slot.store(u32::from_le_bytes(*chunk), Ordering::Relaxed);
         }
     }
 }
@@ -27,6 +24,13 @@ pub async fn presets(
     data: Option<Params>,
 ) -> Result<Vec<(String, Vec<u8>)>, String> {
     let db = library.db().map_err(crate::message)?;
+    manage_presets(&db, name, data)
+}
+fn manage_presets(
+    db: &rusqlite::Connection,
+    name: Option<String>,
+    data: Option<Params>,
+) -> Result<Vec<(String, Vec<u8>)>, String> {
     db.execute_batch("CREATE TABLE IF NOT EXISTS fx_presets(name TEXT PRIMARY KEY COLLATE NOCASE,data BLOB NOT NULL)").map_err(crate::message)?;
     if let Some(name) = name {
         let name = name.trim();
@@ -255,6 +259,25 @@ impl Rack {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn preset_round_trip() -> Result<(), String> {
+        let db = rusqlite::Connection::open_in_memory().map_err(crate::message)?;
+        let name = Some("Orbit".to_owned());
+        let mut data = [0; 24];
+        data[..8].copy_from_slice(&[1, 30, 50, 45, 1, 55, 60, 15]);
+        manage_presets(&db, name.clone(), Some(data))?;
+        assert_eq!(
+            manage_presets(&db, None, None)?,
+            vec![("Orbit".to_owned(), data.to_vec())]
+        );
+        data[2] = 80;
+        assert_eq!(
+            manage_presets(&db, name.clone(), Some(data))?,
+            vec![("Orbit".to_owned(), data.to_vec())]
+        );
+        assert!(manage_presets(&db, name, None)?.is_empty());
+        Ok(())
+    }
     #[test]
     fn bypass_and_stack() {
         let controls = Controls::default();

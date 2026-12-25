@@ -32,10 +32,10 @@ export function studio(
 					.join(" · ");
 				label.title = label.textContent;
 				const value = document.createElement("b");
-				value.textContent = count === 1 ? "1 listen" : count + " listens";
+				value.textContent = count === 1 ? "1 listen" : `${count} listens`;
 				if (count && count === rows[0][1]) {
 					row.className = "favorite";
-					value.textContent = "★ " + value.textContent;
+					value.textContent = `★ ${value.textContent}`;
 				}
 				row.append(label, value);
 				list.append(row);
@@ -59,12 +59,12 @@ export function studio(
 		patch = get<HTMLInputElement>("patch"),
 		erase = get<HTMLButtonElement>("erase");
 	const keys = ["X", "Y", "Mix"];
-	const inputs = keys.map((k) => get<HTMLInputElement>("fx" + k));
+	const inputs = keys.map((k) => get<HTMLInputElement>(`fx${k}`));
 	const tiles = effects.map(([title], i) => {
 		const tile = document.createElement("div");
 		const on = document.createElement("input");
 		on.type = "checkbox";
-		on.setAttribute("aria-label", "Enable " + title);
+		on.setAttribute("aria-label", `Enable ${title}`);
 		const edit = document.createElement("button");
 		edit.type = "button";
 		edit.textContent = title;
@@ -93,11 +93,11 @@ export function studio(
 		inputs.forEach((input, i) => {
 			const v = data[4 * selected + i + 1];
 			input.value = String(v);
-			get("out" + keys[i]).textContent = v + "%";
-			get("text" + keys[i]).textContent = labels[i];
+			get(`out${keys[i]}`).textContent = `${v}%`;
+			get(`text${keys[i]}`).textContent = labels[i];
 		});
-		pad.style.setProperty("--x", inputs[0].value + "%");
-		pad.style.setProperty("--y", 100 - Number(inputs[1].value) + "%");
+		pad.style.setProperty("--x", `${inputs[0].value}%`);
+		pad.style.setProperty("--y", `${100 - Number(inputs[1].value)}%`);
 		pad.title = effects[selected].join(" · ");
 	}
 	let pending = false,
@@ -197,7 +197,7 @@ export function studio(
 	};
 	erase.onclick = () => {
 		if (!bank.value) return;
-		const prompt = "Click Delete again to remove “" + bank.value + "”";
+		const prompt = `Click Delete again to remove “${bank.value}”`;
 		if (notice.textContent === prompt) void sync(bank.value, null);
 		else notice.textContent = prompt;
 	};

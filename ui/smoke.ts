@@ -203,6 +203,13 @@ export async function inspectControls(expected: number) {
 		"Shuffle missing",
 	);
 	find("visualTab").click();
+	await window.__TAURI__.core.invoke("set_fx", { data: Array(24).fill(0) });
+	requireState(
+		Array.isArray(
+			await window.__TAURI__.core.invoke("presets", { name: null, data: null }),
+		),
+		"Preset list unavailable",
+	);
 	await find("openStats").onclick?.(new PointerEvent("click"));
 	requireState(
 		visible("stats") && find("ranking").childElementCount === expected,
