@@ -1,9 +1,11 @@
-use crate::library::Result;
+use crate::{
+    library::{Library, Result},
+    queue::{Queue, Repeat},
+};
 use rodio::{Decoder, OutputStream, OutputStreamBuilder, Sink, Source};
 use serde::Serialize;
 use std::{
     fs::File,
-    path::PathBuf,
     sync::{
         atomic::{AtomicU32, Ordering},
         mpsc, Arc,
@@ -91,12 +93,16 @@ impl<S: Source> Source for Stereo<S> {
 
 #[derive(Serialize, Default)]
 pub struct Status {
+    id: Option<i64>,
+    mode: Repeat,
+    failure: Option<String>,
     playing: bool,
     position: f64,
 }
 
 pub enum Action {
-    Load(PathBuf),
+    Load(Library, i64, Vec<i64>),
+    Repeat(Repeat),
     Toggle,
     Seek(f64),
     Status,
@@ -114,8 +120,32 @@ impl Player {
         let controls = levels.clone();
         std::thread::spawn(move || {
             let mut session = Session::default();
-            for (action, reply) in rx {
-                let _ = reply.send(session.apply(action, &controls).map_err(|e| e.to_string()));
+            loop {
+                // Keep advancing while the WebView is minimized. Idle players sleep.
+                let command = if session.running {
+                    match rx.recv_timeout(Duration::from_millis(40)) {
+                        Ok(command) => Some(command),
+                        Err(mpsc::RecvTimeoutError::Timeout) => None,
+                        Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                    }
+                } else {
+                    match rx.recv() {
+                        Ok(command) => Some(command),
+                        Err(_) => break,
+                    }
+                };
+                if session.running && session.sink.as_ref().is_some_and(Sink::empty) {
+                    session.running = false;
+                    if let Some(id) = session.queue.advance() {
+                        if let Err(e) = session.load(id, &controls, true) {
+                            session.failure = Some(e.to_string());
+                            session.queue.set(Repeat::Off);
+                        }
+                    }
+                }
+                if let Some((action, reply)) = command {
+                    let _ = reply.send(session.apply(action, &controls).map_err(|e| e.to_string()));
+                }
             }
         });
         Self { commands, levels }
@@ -135,12 +165,20 @@ impl Player {
 struct Session {
     sink: Option<Sink>,
     stream: Option<OutputStream>,
-    path: Option<PathBuf>,
+    library: Option<Library>,
+    queue: Queue,
+    running: bool,
+    failure: Option<String>,
 }
 impl Session {
-    fn load(&mut self, path: PathBuf, levels: &Arc<Levels>) -> Result<()> {
+    fn load(&mut self, id: i64, levels: &Arc<Levels>, autoplay: bool) -> Result<()> {
         self.sink = None;
-        self.path = None;
+        self.running = false;
+        let path = self
+            .library
+            .as_ref()
+            .ok_or("Select a playable track")?
+            .audio(id);
         let source = Decoder::try_from(File::open(&path)?)?;
         let release = 1.0 / (0.08 * source.sample_rate() as f32);
         if self.stream.is_none() {
@@ -156,39 +194,57 @@ impl Session {
             limit: 1.0,
             release,
         });
+        if autoplay {
+            sink.play();
+            self.running = true;
+        }
         self.sink = Some(sink);
-        self.path = Some(path);
         Ok(())
     }
 
     fn apply(&mut self, action: Action, levels: &Arc<Levels>) -> Result<Status> {
         match action {
-            Action::Load(path) => self.load(path, levels)?,
+            Action::Load(library, id, tracks) => {
+                self.library = Some(library);
+                self.failure = None;
+                self.queue.select(id, tracks);
+                self.load(id, levels, false)?;
+            }
+            Action::Repeat(mode) => self.queue.set(mode),
             Action::Toggle | Action::Seek(_) => {
                 if self.sink.as_ref().is_none_or(Sink::empty) {
-                    self.load(self.path.clone().ok_or("Select a playable track")?, levels)?;
+                    self.load(
+                        self.queue.current.ok_or("Select a playable track")?,
+                        levels,
+                        false,
+                    )?;
                 }
                 let sink = self.sink.as_ref().ok_or("No track")?;
                 if let Action::Seek(seconds) = action {
                     sink.try_seek(Duration::try_from_secs_f64(seconds)?)?;
                 } else if sink.is_paused() {
-                    sink.play()
+                    sink.play();
+                    self.running = true;
                 } else {
-                    sink.pause()
+                    sink.pause();
+                    self.running = false;
                 }
             }
             Action::Status => {}
         }
-        Ok(match self.sink.as_ref() {
-            Some(sink) if !sink.empty() => Status {
-                playing: !sink.is_paused(),
-                position: sink.get_pos().as_secs_f64(),
-            },
-            _ => Status::default(),
+        Ok(Status {
+            id: self.queue.current,
+            mode: self.queue.mode,
+            playing: self.running,
+            position: self
+                .sink
+                .as_ref()
+                .filter(|s| !s.empty())
+                .map_or(0.0, |s| s.get_pos().as_secs_f64()),
+            failure: self.failure.take(),
         })
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

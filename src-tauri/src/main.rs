@@ -4,6 +4,7 @@
 mod audio;
 mod library;
 mod playlists;
+mod queue;
 use audio::{Action, Player, Status};
 use library::{Library, Tags, Track};
 use tauri::{Manager, State};
@@ -68,9 +69,16 @@ async fn transport(
     action: String,
     id: Option<i64>,
     seconds: Option<f64>,
+    tracks: Option<Vec<i64>>,
+    mode: Option<queue::Repeat>,
 ) -> Result<Status, String> {
     let request = match action.as_str() {
-        "load" => Action::Load(library.audio(id.ok_or("Missing track")?)),
+        "load" => Action::Load(
+            Library(library.0.clone()),
+            id.ok_or("Missing track")?,
+            tracks.unwrap_or_default(),
+        ),
+        "repeat" => Action::Repeat(mode.ok_or("Missing repeat mode")?),
         "toggle" => Action::Toggle,
         "seek" => Action::Seek(seconds.ok_or("Missing position")?),
         "status" => Action::Status,
