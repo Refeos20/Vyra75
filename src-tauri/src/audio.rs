@@ -1,6 +1,7 @@
 use crate::{
     library::{Library, Result},
     queue::{Control, Queue, Repeat},
+    rate::{Clock, Frames, Rate},
 };
 use rodio::{Decoder, OutputStream, OutputStreamBuilder, Sink, Source};
 use serde::Serialize;
@@ -54,7 +55,7 @@ impl Levels {
 }
 
 struct Stereo<S> {
-    source: S,
+    source: Frames<S>,
     levels: Arc<Levels>,
     right: Option<f32>,
     limit: f32,
@@ -67,16 +68,7 @@ impl<S: Source> Iterator for Stereo<S> {
         if let Some(sample) = self.right.take() {
             return Some(sample);
         }
-        let channels = self.source.channels();
-        let left = self.source.next()?;
-        let right = if channels == 1 {
-            left
-        } else {
-            self.source.next()?
-        };
-        for _ in 2..channels {
-            self.source.next()?;
-        }
+        let [left, right] = self.source.next_pair()?;
         let (l, r) = self
             .levels
             .frame(left, right, &mut self.limit, self.release);
@@ -93,13 +85,13 @@ impl<S: Source> Source for Stereo<S> {
         2
     }
     fn sample_rate(&self) -> u32 {
-        self.source.sample_rate()
+        self.source.input.sample_rate()
     }
     fn total_duration(&self) -> Option<Duration> {
-        self.source.total_duration()
+        self.source.input.total_duration()
     }
     fn try_seek(&mut self, pos: Duration) -> std::result::Result<(), rodio::source::SeekError> {
-        self.source.try_seek(pos)?;
+        self.source.seek(pos)?;
         self.right = None;
         self.limit = 1.0;
         Ok(())
@@ -177,6 +169,8 @@ impl Player {
 
 #[derive(Default)]
 struct Session {
+    rate: Arc<Rate>,
+    clock: Clock,
     crossfade: bool,
     fading: Option<(Sink, f32)>,
     duration: f32,
@@ -212,16 +206,14 @@ impl Session {
         if self.duration <= 0.0 {
             return Duration::from_millis(75);
         }
-        let position = self
-            .sink
-            .as_ref()
-            .map_or(0.0, |s| s.get_pos().as_secs_f32());
+        let position = self.clock.seconds() as f32;
+        let speed = self.rate.factor();
         let lead = if self.crossfade && self.queue.next(false).is_some() {
-            overlap_seconds(self.duration)
+            overlap_seconds(self.duration / self.rate.factor())
         } else {
             0.0
         };
-        Duration::from_secs_f32((self.duration - position - lead).clamp(0.015, 0.75))
+        Duration::from_secs_f32(((self.duration - position) / speed - lead).clamp(0.015, 0.75))
     }
     fn tick(&mut self, levels: &Arc<Levels>) -> Result<()> {
         if !self.running {
@@ -231,7 +223,7 @@ impl Session {
             return Ok(());
         };
         let ended = s.empty();
-        let pos = s.get_pos().as_secs_f32();
+        let pos = self.clock.seconds() as f32;
         if let Some((old, length)) = &self.fading {
             let (outgoing, incoming) = fade_levels(pos, *length);
             old.set_volume(outgoing);
@@ -246,7 +238,8 @@ impl Session {
             && self.fading.is_none()
             && self.duration > 0.0
             && remaining > 0.0
-            && remaining <= overlap_seconds(self.duration)
+            && remaining / self.rate.factor()
+                <= overlap_seconds(self.duration / self.rate.factor())
             && self.queue.next(false).is_some();
         if ended || overlap {
             self.running = false;
@@ -266,6 +259,7 @@ impl Session {
 
     fn control(&mut self, cmd: Control, levels: &Arc<Levels>) -> Result<()> {
         match cmd {
+            Control::Speed { tenths } => self.rate.set(tenths),
             Control::Settings {
                 direction,
                 crossfade,
@@ -323,6 +317,8 @@ impl Session {
         if self.fading.is_some() {
             sink.set_volume(0.0);
         }
+        let source = Frames::new(source, self.rate.clone());
+        self.clock = source.clock.clone();
         sink.append(Stereo {
             source,
             levels: levels.clone(),
@@ -391,7 +387,7 @@ impl Session {
                 .sink
                 .as_ref()
                 .filter(|s| !s.empty())
-                .map_or(0.0, |s| s.get_pos().as_secs_f64()),
+                .map_or(0.0, |_| self.clock.seconds()),
             failure: self.failure.take(),
         })
     }

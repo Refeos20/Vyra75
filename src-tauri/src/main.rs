@@ -5,6 +5,7 @@ mod audio;
 mod library;
 mod playlists;
 mod queue;
+mod rate;
 use audio::{Action, Player, Status};
 use library::{Library, Tags, Track};
 use tauri::{Manager, State};

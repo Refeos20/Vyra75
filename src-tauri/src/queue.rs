@@ -24,6 +24,9 @@ pub enum Direction {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Control {
+    Speed {
+        tenths: u16,
+    },
     Settings {
         direction: Direction,
         crossfade: bool,
