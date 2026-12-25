@@ -78,17 +78,29 @@ async fn transport(
     player.send(request)
 }
 
+#[tauri::command]
+fn rendered(app: tauri::AppHandle, detail: String) {
+    eprintln!("Vyra75 painted: {detail}");
+    if cfg!(debug_assertions) && std::env::var_os("VYRA75_SMOKE_TEST").is_some() {
+        app.exit(0);
+    }
+}
+
 fn main() {
+    let start = std::time::Instant::now();
+    eprintln!("Starting Vyra75");
     tauri::Builder::default()
         .manage(Player::start())
-        .setup(|app| {
+        .on_page_load(move |_, page| eprintln!("Page {:?} at {:?}", page.event(), start.elapsed()))
+        .setup(move |app| {
+            eprintln!("WebView initialized at {:?}", start.elapsed());
             app.manage(
                 Library::open(app.path().app_local_data_dir()?.join("Library")).map_err(message)?,
             );
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            pick, import, list, artwork, edit, mix, transport
+            pick, import, list, artwork, edit, mix, transport, rendered
         ])
         .plugin(tauri_plugin_dialog::init())
         .run(tauri::generate_context!())

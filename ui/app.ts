@@ -263,4 +263,47 @@ async function init() {
 		if (payload.type === "drop") batch(payload.paths).catch(note);
 	});
 }
-init().catch(note);
+async function checkRender() {
+	const required = ["add", "list", "volume", "pan", "play"];
+	const controls = required.map((id) => {
+		const element = get(id);
+		const box = element.getBoundingClientRect();
+		const point = document.elementFromPoint(
+			box.x + box.width / 2,
+			box.y + box.height / 2,
+		);
+		if (
+			!element.checkVisibility() ||
+			box.width <= 0 ||
+			box.height <= 0 ||
+			!point ||
+			!element.contains(point)
+		)
+			throw Error("Control not visible: " + id);
+		return id;
+	});
+	const background = getComputedStyle(document.documentElement).backgroundColor;
+	const paint = performance.getEntriesByName("first-contentful-paint")[0];
+	if (!paint || background !== "rgb(21, 23, 23)")
+		throw Error("No styled first paint");
+	await invoke("rendered", {
+		detail: JSON.stringify({
+			controls,
+			background,
+			paint: paint.startTime,
+			viewport: [innerWidth, innerHeight],
+			tracks: count,
+		}),
+	});
+}
+async function startup() {
+	await init();
+	const observer = new PerformanceObserver((entries) => {
+		if (entries.getEntriesByName("first-contentful-paint").length) {
+			observer.disconnect();
+			requestAnimationFrame(() => checkRender().catch(note));
+		}
+	});
+	observer.observe({ type: "paint", buffered: true });
+}
+startup().catch(note);
