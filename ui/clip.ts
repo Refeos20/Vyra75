@@ -92,6 +92,27 @@ function waitVideo(video: HTMLVideoElement, event: string) {
 		video.addEventListener("error", fail);
 	});
 }
+async function snapshot(video: HTMLVideoElement) {
+	const end = performance.now() + 4000;
+	while (performance.now() < end) {
+		if (video.error) throw Error(video.error.message);
+		if (
+			!video.seeking &&
+			video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
+		) {
+			try {
+				return await createImageBitmap(video);
+			} catch (error) {
+				if (
+					!(error instanceof DOMException && error.name === "InvalidStateError")
+				)
+					throw error;
+			}
+		}
+		await new Promise((resolve) => setTimeout(resolve, 16));
+	}
+	throw Error("Video frame unavailable. Try a different video codec.");
+}
 export async function convertVideo(
 	blob: Blob,
 	progress: (percent: number) => void,
@@ -143,7 +164,14 @@ export async function convertVideo(
 			const ready = waitVideo(video, "seeked");
 			video.currentTime = ((i + 0.25) * duration) / frames;
 			await ready;
-			ctx.drawImage(video, 0, 0, width, height);
+			// Snapshot a decoded frame after the seek. A hardware-backed video
+			// surface can still be pending when a synchronous draw is requested.
+			const frame = await snapshot(video);
+			try {
+				ctx.drawImage(frame, 0, 0, width, height);
+			} finally {
+				frame.close();
+			}
 			const pixels = ctx.getImageData(0, 0, width, height).data;
 			const bytes = await new Promise<Uint8Array | undefined>(
 				(resolve, reject) => {

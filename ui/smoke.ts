@@ -405,60 +405,127 @@ async function inspectConversion() {
 	canvas.width = 160;
 	canvas.height = 90;
 	const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
-	// The recorder can capture immediately, before the first timer tick.
-	ctx.fillStyle = "#3010ff";
-	ctx.fillRect(0, 0, 160, 90);
-	const stream = canvas.captureStream(0);
-	const recorder = new MediaRecorder(stream, {
-		mimeType: "video/webm;codecs=vp8",
-	});
-	const chunks: Blob[] = [];
-	recorder.ondataavailable = (e) => chunks.push(e.data);
-	const result = new Promise<Blob>((resolve, reject) => {
-		recorder.onstop = () => resolve(new Blob(chunks, { type: "video/webm" }));
-		recorder.onerror = () => reject(Error("Fixture recording failed"));
-	});
+	const encoded = await convertVideo(await fixture(canvas, ctx), () => {});
+	await window.__TAURI__.core.invoke("store_clip", encoded);
+	const url = URL.createObjectURL(
+		new Blob([encoded.slice().buffer], { type: "image/gif" }),
+	);
 	try {
-		recorder.start();
-		for (let i = 0; i < 6; i++) {
-			const grad = ctx.createLinearGradient(0, 0, 160, 90);
-			grad.addColorStop(0, "#ff4040");
-			grad.addColorStop(1, "#3010ff");
-			ctx.fillStyle = grad;
-			ctx.fillRect(0, 0, 160, 90);
-			ctx.fillStyle = "white";
-			ctx.fillRect(30 + i * 12, 32, 14, 14);
-			(
-				stream.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack
-			).requestFrame();
-			await new Promise((resolve) => setTimeout(resolve, 95));
-		}
-		recorder.stop();
-		const encoded = await convertVideo(await result, () => {});
-		await window.__TAURI__.core.invoke("store_clip", encoded);
-		const url = URL.createObjectURL(
-			new Blob([encoded.slice().buffer], { type: "image/gif" }),
-		);
-		try {
-			const image = new Image();
-			image.src = url;
-			await image.decode();
-			canvas.width = 160;
-			ctx.drawImage(image, 0, 0);
-			if (
-				image.naturalWidth !== 160 ||
-				ctx.getImageData(150, 80, 1, 1).data[2] < 150
-			)
-				throw Error(
-					`GIF pixels missing (${ctx.getImageData(150, 80, 1, 1).data}, ${encoded.byteLength} bytes)`,
-				);
-		} finally {
-			URL.revokeObjectURL(url);
-		}
-		await display(encoded, false);
-		showClip(true, true);
-		return encoded.byteLength;
+		const image = new Image();
+		image.src = url;
+		await image.decode();
+		canvas.width = 160;
+		ctx.drawImage(image, 0, 0);
+		if (
+			image.naturalWidth !== 160 ||
+			ctx.getImageData(150, 80, 1, 1).data[2] < 150
+		)
+			throw Error(
+				`GIF pixels missing (${ctx.getImageData(150, 80, 1, 1).data}, ${encoded.byteLength} bytes)`,
+			);
 	} finally {
-		for (const t of stream.getTracks()) t.stop();
+		URL.revokeObjectURL(url);
 	}
+	await display(encoded, false);
+	showClip(true, true);
+	return encoded.byteLength;
+}
+// Construct a short WebM from independent VP8 keyframes. This avoids
+// timing-dependent empty or black frames from a live captureStream.
+async function fixture(
+	canvas: HTMLCanvasElement,
+	ctx: CanvasRenderingContext2D,
+) {
+	const ascii = (text: string) => Array.from(new TextEncoder().encode(text));
+	const element = (id: number[], bytes: number[]) => {
+		if (bytes.length >= 16383) throw Error("Test video element too large");
+		return [...id, 64 | (bytes.length >> 8), bytes.length & 255, ...bytes];
+	};
+	const header = element(
+		[0x1a, 0x45, 0xdf, 0xa3],
+		[
+			...element([0x42, 0x86], [1]),
+			...element([0x42, 0xf7], [1]),
+			...element([0x42, 0xf2], [4]),
+			...element([0x42, 0xf3], [8]),
+			...element([0x42, 0x82], ascii("webm")),
+			...element([0x42, 0x87], [2]),
+			...element([0x42, 0x85], [2]),
+		],
+	);
+	const info = element(
+		[0x15, 0x49, 0xa9, 0x66],
+		[
+			...element([0x2a, 0xd7, 0xb1], [15, 66, 64]),
+			...element([0x4d, 0x80], ascii("Vyra")),
+			...element([0x57, 0x41], ascii("Vyra")),
+			...element([0x44, 0x89], [0x44, 0x16, 0, 0]),
+		],
+	); // 600 ms
+	const track = element(
+		[0x16, 0x54, 0xae, 0x6b],
+		element(
+			[0xae],
+			[
+				...element([0xd7], [1]),
+				...element([0x73, 0xc5], [1]),
+				...element([0x83], [1]),
+				...element([0x86], ascii("V_VP8")),
+				...element(
+					[0xe0],
+					[...element([0xb0], [160]), ...element([0xba], [90])],
+				),
+			],
+		),
+	);
+	const cluster = element([0xe7], [0]);
+	for (let i = 0; i < 6; i++) {
+		ctx.fillStyle = "#3010ff";
+		ctx.fillRect(0, 0, 160, 90);
+		ctx.fillStyle = "#ffffff";
+		ctx.fillRect(30 + 12 * i, 32, 14, 14);
+		const blob = await new Promise<Blob>((resolve, reject) =>
+			canvas.toBlob(
+				(b) => (b ? resolve(b) : reject(Error("Fixture encoding failed"))),
+				"image/webp",
+				0.85,
+			),
+		);
+		const data = new Uint8Array(await blob.arrayBuffer());
+		const view = new DataView(data.buffer);
+		let pos = 12;
+		while (pos + 8 <= data.length && view.getUint32(pos) !== 0x56503820) {
+			const bytes = view.getUint32(pos + 4, true);
+			pos += 8 + bytes + (bytes % 2);
+		}
+		if (pos + 8 > data.length)
+			throw Error(
+				`Expected VP8 keyframe in ${blob.type} ${String.fromCharCode(...data.slice(12, 16))}`,
+			);
+		const length = view.getUint32(pos + 4, true);
+		cluster.push(
+			...element(
+				[0xa3],
+				[
+					0x81,
+					(i * 100) >> 8,
+					(i * 100) & 255,
+					128,
+					...data.slice(pos + 8, pos + 8 + length),
+				],
+			),
+		);
+	}
+	return new Blob(
+		[
+			new Uint8Array([
+				...header,
+				...element(
+					[0x18, 0x53, 0x80, 0x67],
+					[...info, ...track, ...element([0x1f, 0x43, 0xb6, 0x75], cluster)],
+				),
+			]),
+		],
+		{ type: "video/webm" },
+	);
 }

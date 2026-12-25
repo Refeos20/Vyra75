@@ -42,9 +42,9 @@ const gain = get<HTMLInputElement>("sampleGain"),
 	tuning = get<HTMLInputElement>("samplePitch");
 let loaded = false;
 function labels() {
-	get("sampleGainText").textContent = gain.value + "%";
-	get("pulseRateText").textContent = pulse.valueAsNumber / 4 + "×";
-	get("samplePitchText").textContent = tuning.value + " st";
+	get("sampleGainText").textContent = `${gain.value}%`;
+	get("pulseRateText").textContent = `${pulse.valueAsNumber / 4}×`;
+	get("samplePitchText").textContent = `${tuning.value} st`;
 }
 for (const slider of [gain, pulse, tuning]) {
 	slider.value = localStorage.getItem(slider.id) ?? slider.value;
@@ -62,7 +62,7 @@ async function sound(pick: boolean) {
 		const name = await invoke<string | null>("click_sound", { choose: pick });
 		if (!name) return;
 		loaded = true;
-		get("sampleName").textContent = name + " · first 5 s";
+		get("sampleName").textContent = `${name} · first 5 s`;
 		if (pick) {
 			custom.checked = true;
 			enabled.checked = false;

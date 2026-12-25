@@ -2024,7 +2024,7 @@ body.clipDrag #clipTab {
 		opacity: 0.7;
 	}
 }
-#lyrics .bus {
+#toolPanel #lyrics .bus {
 	justify-content: space-between;
 }
 #lyricSong {
@@ -2036,7 +2036,7 @@ body.clipDrag #clipTab {
 #lyricState {
 	color: var(--muted);
 }
-#lyrics button,
+#toolPanel #lyrics button,
 #saveBpm {
 	padding: 6px 9px;
 	font-size: 12px;
@@ -2053,7 +2053,7 @@ body.clipDrag #clipTab {
 	display: flex;
 	gap: 6px;
 }
-#blocks button:where(:first-child) {
+#lyrics #blocks button:where(:first-child) {
 	touch-action: none;
 	cursor: grab;
 	color: var(--accent);
@@ -2098,14 +2098,14 @@ body.clipDrag #clipTab {
 	border-top: 1px solid var(--line);
 	font-size: 13px;
 }
-#sampleKit > label {
+#toolPanel #tempo #sampleKit > label {
 	margin-top: 12px;
 	display: grid;
 	grid-template-columns: 74px minmax(0, 1fr) 46px;
 	align-items: center;
 	gap: 8px;
 }
-#sampleKit output {
+#toolPanel #sampleKit output {
 	text-align: right;
 	color: var(--accent);
 }
