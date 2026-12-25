@@ -7,16 +7,20 @@ use std::{
     time::Duration,
 };
 
-pub struct Rate(AtomicU32);
+pub struct Rate(AtomicU32, AtomicU32);
 impl Default for Rate {
     fn default() -> Self {
-        Self(AtomicU32::new(10))
+        Self(AtomicU32::new(10), AtomicU32::new(0))
     }
 }
 impl Rate {
     pub fn set(&self, tenths: u16) {
         self.0
             .store(u32::from(tenths.clamp(1, 100)), Ordering::Relaxed)
+    }
+    pub fn pitch(&self, semitones: Option<i16>) {
+        let target = semitones.map_or(0., |s| 2f32.powf(f32::from(s.clamp(-12, 12)) / 12.));
+        self.1.store(target.to_bits(), Ordering::Relaxed);
     }
     pub fn factor(&self) -> f32 {
         self.0.load(Ordering::Relaxed) as f32 / 10.0
@@ -43,6 +47,7 @@ pub struct Frames<S> {
     current: Option<Pair>,
     ahead: Option<Pair>,
     phase: u32,
+    pitch: crate::pitch::Pitch,
     ticks: u64,
 }
 
@@ -53,6 +58,7 @@ impl<S: Source> Frames<S> {
             ..Default::default()
         };
         Self {
+            pitch: crate::pitch::Pitch::new(input.sample_rate()),
             input,
             clock,
             rate,
@@ -73,6 +79,7 @@ impl<S: Source> Frames<S> {
     }
     pub fn seek(&mut self, pos: Duration) -> Result<(), rodio::source::SeekError> {
         self.input.try_seek(pos)?;
+        self.pitch.reset();
         self.current = None;
         self.ahead = None;
         self.phase = 0;
@@ -128,7 +135,13 @@ impl<S: Source> Frames<S> {
         };
         self.ticks += u64::from(step);
         self.clock.ticks.store(self.ticks, Ordering::Relaxed);
-        Some(pair)
+        let target = f32::from_bits(self.rate.1.load(Ordering::Relaxed));
+        let ratio = if target == 0. {
+            1.
+        } else {
+            target * 10. / step as f32
+        };
+        Some(self.pitch.process(pair, ratio))
     }
 }
 #[cfg(test)]
@@ -150,6 +163,25 @@ mod tests {
             rate.set(setting);
             let mut frames = Frames::new(SamplesBuffer::new(2, 1000, vec![0.0; 2000]), rate);
             assert_eq!(std::iter::from_fn(|| frames.next_pair()).count(), count);
+        }
+    }
+    #[test]
+    fn independent_pitch_keeps_duration() {
+        for (pitch, expected) in [(None, 800), (Some(0), 400), (Some(-12), 200)] {
+            let rate = Arc::new(Rate::default());
+            rate.set(20);
+            rate.pitch(pitch);
+            let samples = (0..16000)
+                .map(|i| (std::f32::consts::TAU * 400. * i as f32 / 8000.).sin())
+                .collect::<Vec<_>>();
+            let mut frames = Frames::new(SamplesBuffer::new(1, 8000, samples), rate);
+            let output = std::iter::from_fn(|| frames.next_pair()).collect::<Vec<_>>();
+            assert_eq!(output.len(), 8000);
+            let cycles = output[800..]
+                .windows(2)
+                .filter(|p| p[0][0] < 0. && p[1][0] >= 0.)
+                .count() as i32;
+            assert!((cycles - expected * 9 / 10).abs() < 4, "{cycles}");
         }
     }
     #[test]

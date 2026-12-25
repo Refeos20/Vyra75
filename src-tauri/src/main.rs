@@ -4,6 +4,7 @@
 mod audio;
 mod dsp;
 mod library;
+mod pitch;
 mod playlists;
 mod queue;
 mod rate;

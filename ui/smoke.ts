@@ -79,6 +79,9 @@ export async function inspectControls(expected: number) {
 			speed.max === "10",
 		"Speed range",
 	);
+	find("linked").click();
+	requireState(!(find("pitch") as HTMLInputElement).disabled, "Pitch locked");
+	find("linked").click();
 	find("slower").click();
 	requireState(find("rateText").textContent === "0.9×", "Speed change");
 	find("normalRate").click();

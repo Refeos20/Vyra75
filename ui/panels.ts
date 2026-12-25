@@ -177,6 +177,7 @@ input("fade").checked = localStorage.getItem("fade") === "true";
 export type Command = {
 	kind: string;
 	tenths?: number;
+	semitones?: number | null;
 	id?: number;
 	index?: number;
 	direction?: string;
@@ -232,6 +233,23 @@ export function syncPanel(running: boolean, ids: number[]) {
 	});
 }
 
+const pitch = input("pitch"),
+	linked = input("linked");
+const resetPitch = get<HTMLButtonElement>("resetPitch");
+function updatePitch() {
+	pitch.disabled = resetPitch.disabled = linked.checked;
+	const value = pitch.valueAsNumber;
+	get("pitchText").textContent = linked.checked
+		? "Linked"
+		: `${value > 0 ? "+" : ""}${value} st`;
+	pitch.setAttribute("aria-valuetext", `${value} semitones`);
+	void send({ kind: "pitch", semitones: linked.checked ? null : value });
+}
+linked.onchange = pitch.oninput = updatePitch;
+resetPitch.onclick = () => {
+	pitch.value = "0";
+	updatePitch();
+};
 const rate = input("rate");
 let queuedRate = 10;
 let sendingRate = false;

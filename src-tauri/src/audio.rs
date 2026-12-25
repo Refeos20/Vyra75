@@ -309,6 +309,7 @@ impl Session {
 
     fn control(&mut self, cmd: Control, levels: &Arc<Levels>) -> Result<()> {
         match cmd {
+            Control::Pitch { semitones } => self.rate.pitch(semitones),
             Control::Speed { tenths } => self.rate.set(tenths),
             Control::Settings {
                 direction,

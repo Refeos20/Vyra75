@@ -1375,3 +1375,24 @@ body.drag #crop canvas {
 		padding: 3px;
 	}
 }
+.pitchHeading {
+	margin-top: 16px;
+	border-top: 1px solid var(--edge);
+	padding-top: 14px;
+}
+#pitchText {
+	color: var(--accent);
+}
+#pitch {
+	min-width: 0;
+	flex: 1;
+}
+#pitch:disabled {
+	opacity: 0.42;
+}
+#speed label {
+	font-size: 13px;
+}
+#resetPitch {
+	padding: 6px 10px;
+}
