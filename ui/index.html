@@ -39,41 +39,8 @@
 <button type="button" data-panel="speed" id="speedTab" title="Playback speed" aria-label="Playback speed" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0H3ZM12 14l5-6M5 12h1m6-8v2m6 6h1"/><circle cx="12" cy="14" r="1.5"/></svg><span>Speed</span></button><button type="button" data-panel="rack" id="rackTab" title="Audio effects" aria-label="Audio effects" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h3l3-9 5 18 4-13 2 4h3"/></svg><span>Audio FX</span></button><button type="button" data-panel="tempo" id="tempoTab" title="BPM and metronome" aria-label="BPM and metronome" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21 9 3h6l5 18ZM6 16h12m-6 0 7-11m-4 3 3 2"/></svg><span>BPM</span></button><button type="button" id="contourTab" data-panel="contour" aria-label="Contour equalizer" title="Contour · 7-band parametric EQ" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17c5 0 5-11 10-11s5 11 10 11"/><circle cx="12" cy="6" r="2.5"/></svg><span>Contour</span></button>
 <button type="button" id="timegridTab" data-panel="timegrid" aria-label="Timegrid" title="Timegrid · Time and volume" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v16h18M4 16l6-9v9l6-9v9l5-8"/></svg><span>Timegrid</span></button><button id="clipTab" type="button" data-panel="loops" title="Gallery · GIFs and short videos" aria-label="GIFs and short videos" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M10 8l6 4-6 4z"/></svg><span>Gallery</span></button>
 <button type="button" data-panel="lyrics" id="lyricsTab" title="Song lyrics" aria-label="Lyrics" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h10M4 15h7M4 20h4M19 18V10l3 2"/><ellipse cx="16.5" cy="18.5" rx="2.5" ry="2"/></svg><span>Lyrics</span></button>
-<button type="button" id="importTab" data-panel="localImport" title="Import files or paste a link" aria-label="Import files or paste a link" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>Import</span></button></nav>
+</nav>
 <div id="toolPanel">
-<section id="localImport" hidden><h2>Import</h2>
-<div id="importMethods"><button type="button" aria-pressed="true" id="localMethod">Local files</button><button type="button" aria-pressed="false" id="linkMethod">Paste link</button></div>
-<div id="filePane"><p>Choose music or video files. Vyra75 keeps its own audio copy.</p>
-<button type="button" id="pickLocal" class="primary">Choose files</button></div>
-<div id="linkPane" hidden>
-<label for="trackUrl">Public HTTPS link</label>
-<input id="trackUrl" type="url" autocomplete="off" spellcheck="false" placeholder="https://…" maxlength="4096">
-<button type="button" id="checkLink" class="primary">Check link</button>
-<small>YouTube, SoundCloud and Spotify pages supply details and artwork. Use a direct audio file link to download.</small>
-<div id="linkPreview" hidden>
-<div id="linkHeading"><img id="linkPicture" alt="Cover preview" hidden><div><b id="linkProvider"></b><small id="linkTitle"></small></div></div>
-<div id="directActions" hidden>
-<small>MP3, WAV, FLAC or OGG · 125 MB maximum</small>
-<label><input type="checkbox" id="authorized">This is my own audio or a public-domain file I can download.</label>
-<button type="button" id="download" disabled>Download &amp; import</button>
-</div>
-<div id="pageActions" hidden>
-<label>Title<input id="sourceTitle" maxlength="250"></label>
-<label>Artist or uploader<input id="sourceArtist" maxlength="250"></label>
-<label>Local song<select id="matches"></select></label>
-<button type="button" id="applyLink">Apply to selected song</button>
-<button type="button" id="useFile">Import with a local file</button>
-</div>
-</div>
-<small role="status" id="linkStatus"></small>
-</div>
-<small id="importResult" role="status"></small>
-<h3>Import options</h3>
-<label><input type="checkbox" id="readTags" checked>Read title, artist, genre, year and BPM</label>
-<label><input type="checkbox" id="readArt" checked>Preview embedded and linked covers</label>
-<label><input type="checkbox" id="makeBanner">Make a banner from the approved cover</label>
-<label><input type="checkbox" id="scanMissing">Estimate missing BPM</label>
-</section>
 <section id="lyrics" hidden>
 <div class="lyricBar"><h2 id="lyricSong">Lyrics</h2><button type="button" id="lyricEdit" disabled>Edit</button><button type="button" id="lyricExpand">Expand</button></div>
 <div class="lyricBar"><div id="readTools" class="lyricBar"><button type="button" id="lyricFit">Fit</button><input id="lyricSize" type="range" min="11" max="32" value="17" aria-label="Lyrics font size"></div><button type="button" id="addBlock" hidden disabled>+ Block</button><small id="lyricState"></small><button type="button" hidden id="retryLyrics">Retry save</button></div>

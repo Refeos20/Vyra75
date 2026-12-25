@@ -357,34 +357,12 @@ export async function inspectControls(expected: number) {
 		"Audio target",
 	);
 	dragTarget("leave");
-	find("importTab").click();
 	requireState(
-		visible("pickLocal") && visible("readTags") && visible("readArt"),
-		"Local import controls",
+		!document.getElementById("importTab") &&
+			!document.getElementById("localImport") &&
+			visible("add"),
+		"Main import only",
 	);
-	find("linkMethod").click();
-	requireState(visible("trackUrl") && !visible("pickLocal"), "Link importer");
-	const trackUrl = find("trackUrl") as HTMLInputElement;
-	trackUrl.value = "https://media.example/silent.wav";
-	find("checkLink").click();
-	for (let i = 0; i < 80 && !visible("download"); i++)
-		await new Promise((r) => setTimeout(r, 25));
-	requireState(
-		visible("download") && (find("download") as HTMLButtonElement).disabled,
-		"Direct file confirmation",
-	);
-	find("authorized").click();
-	requireState(
-		!(find("download") as HTMLButtonElement).disabled,
-		"File authorized",
-	);
-	trackUrl.value = "";
-	trackUrl.dispatchEvent(new Event("input"));
-	requireState(
-		!visible("download") && !(find("authorized") as HTMLInputElement).checked,
-		"Clear confirmation on URL changes",
-	);
-	find("localMethod").click();
 	find("lyricsTab").click();
 	requireState(
 		visible("lyricEdit") && visible("lyricState") && visible("lyricFit"),

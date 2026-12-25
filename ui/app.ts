@@ -1,5 +1,4 @@
 import "./theme.js";
-import { type ImportRequest, linkPanel } from "./links.js";
 import "./stars.js";
 import { arrange } from "./arrange.js";
 import { bannerPicker, bindBanner } from "./banners.js";
@@ -595,13 +594,6 @@ get("reset").onclick = () => {
 	pan.value = "0";
 	mix();
 };
-const prefs = ["readTags", "readArt", "makeBanner", "scanMissing"];
-for (const key of prefs) {
-	const saved = localStorage.getItem(key);
-	if (saved !== null) input(key).checked = saved === "true";
-	input(key).onchange = () =>
-		localStorage.setItem(key, String(input(key).checked));
-}
 async function bannerFrom(cover: number[]) {
 	const image = await createImageBitmap(
 		new Blob([new Uint8Array(cover)], { type: "image/jpeg" }),
@@ -634,7 +626,7 @@ async function bannerFrom(cover: number[]) {
 }
 async function estimateMissing(t: Track, errors: string[]) {
 	const name = t.tags.title;
-	if (input("scanMissing").checked && !t.tags.bpm) {
+	if (localStorage.getItem("scanMissing") === "true" && !t.tags.bpm) {
 		try {
 			const [beat] = await invoke<[[number, number] | null, string | null]>(
 				"analyze_bpm",
@@ -652,8 +644,6 @@ async function estimateMissing(t: Track, errors: string[]) {
 }
 async function finishImport(t: Track, errors: string[]) {
 	await estimateMissing(t, errors);
-	get("importResult").textContent =
-		`Imported ${[t.tags.title, t.tags.artist, t.tags.bpm ? `${t.tags.bpm} BPM` : ""].filter(Boolean).join(" · ")}`;
 	add(t);
 	await include(t);
 }
@@ -666,11 +656,12 @@ async function batch(paths: string[]) {
 	try {
 		for (const path of paths) {
 			const name = path.split(/[\\/]/).pop() || path;
-			const art = input("readArt").checked
-				? await invoke<ArrayBuffer>("embedded_art", { path }).catch(
-						() => undefined,
-					)
-				: undefined;
+			const art =
+				localStorage.getItem("readArt") !== "false"
+					? await invoke<ArrayBuffer>("embedded_art", { path }).catch(
+							() => undefined,
+						)
+					: undefined;
 			const cover = await chooseCover(name, false, 1, art);
 			if (cover === undefined) break;
 			note(
@@ -680,12 +671,14 @@ async function batch(paths: string[]) {
 			);
 			try {
 				const banner =
-					cover && input("makeBanner").checked ? await bannerFrom(cover) : null;
+					cover && localStorage.getItem("makeBanner") === "true"
+						? await bannerFrom(cover)
+						: null;
 				const t = await invoke<Track>("import", {
 					path,
 					cover,
 					banner,
-					readTags: input("readTags").checked,
+					readTags: localStorage.getItem("readTags") !== "false",
 				});
 				await finishImport(t, errors);
 			} catch (err) {
@@ -700,107 +693,8 @@ async function batch(paths: string[]) {
 async function pick() {
 	if (!importing) await batch(await invoke<string[]>("pick"));
 }
-async function fromLink(req: ImportRequest): Promise<string> {
-	if (importing || document.querySelector("dialog[open]"))
-		throw Error("Finish the current import first.");
-	importing = true;
-	let staged = false;
-	const readTags = input("readTags").checked;
-	try {
-		let art = req.art;
-		let path: string | undefined;
-		let track = req.id ? library.get(req.id) : undefined;
-		if (req.id && !track) throw Error("That song is no longer available.");
-		let label = req.title;
-		if (req.audio) {
-			art = await invoke<ArrayBuffer>("stage_audio", {
-				url: req.url,
-				authorized: true,
-				art: input("readArt").checked,
-			});
-			staged = true;
-			label = get("linkTitle").textContent ?? "Audio";
-		} else if (!track) {
-			const paths = await invoke<string[]>("pick");
-			if (!paths.length) return "";
-			if (paths.length > 1) throw Error("Select one matching local file.");
-			path = paths[0];
-			if (!art && input("readArt").checked)
-				art = await invoke<ArrayBuffer>("embedded_art", { path }).catch(
-					() => undefined,
-				);
-		}
-		let cover: number[] | null | undefined = null;
-		if (!track || art?.byteLength) {
-			cover = await chooseCover(label, false, 1, art);
-			if (cover === undefined) return "";
-		}
-		const banner =
-			cover && input("makeBanner").checked
-				? await bannerFrom(cover)
-				: undefined;
-		const fresh = !track;
-		if (!track) {
-			track = staged
-				? await invoke<Track>("finish_audio", {
-						save: true,
-						cover,
-						banner,
-						readTags,
-					})
-				: await invoke<Track>("import", { path, cover, banner, readTags });
-			staged = false;
-		}
-		const t = track;
-		const issues: string[] = [];
-		if (!req.audio) {
-			const tags = {
-				...t.tags,
-				title: req.title,
-				artist: req.artist || t.tags.artist,
-			};
-			try {
-				await invoke("edit", {
-					id: t.id,
-					tags,
-					mix: t.mix,
-					cover: cover ?? undefined,
-					banner,
-				});
-				t.tags = tags;
-				if (cover) t.cover = true;
-				if (banner) t.banner = true;
-				if (!fresh) {
-					if (banner) bindBanner(get(`row${t.id}`), "song", t.id, true);
-					render(t);
-					if (t === selected) lyricsTrack(t.id, tags.title);
-				}
-			} catch (error) {
-				if (!fresh) throw error;
-				issues.push("Imported audio but could not apply the link details.");
-			}
-		}
-		if (fresh) await finishImport(t, issues);
-		else if (!t.tags.bpm && input("scanMissing").checked)
-			await estimateMissing(t, issues);
-		return [
-			`${fresh ? "Imported" : "Updated"} ${t.tags.title}`,
-			...issues,
-		].join(" · ");
-	} finally {
-		if (staged)
-			await invoke("finish_audio", { save: false, readTags: false }).catch(
-				() => {},
-			);
-		importing = false;
-	}
-}
 async function init() {
-	linkPanel(() => [...library.values()], fromLink);
-	get("pickLocal").onclick =
-		get("add").onclick =
-		get("browse").onclick =
-			() => pick().catch(note);
+	get("add").onclick = get("browse").onclick = () => pick().catch(note);
 	for (const t of await invoke<Track[]>("list")) add(t);
 	await restore();
 	studio(library);

@@ -9,7 +9,6 @@ mod custom;
 mod dsp;
 mod key;
 mod library;
-mod links;
 mod lyrics;
 mod metadata;
 mod pitch;
@@ -200,7 +199,6 @@ fn main() {
     eprintln!("Starting Vyra75");
     tauri::Builder::default()
         .manage(Player::start())
-        .manage(links::Inbox::default())
         .manage(playlists::DropPath::default())
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
@@ -227,10 +225,6 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            links::check_link,
-            links::link_art,
-            links::stage_audio,
-            links::finish_audio,
             custom::click_sound,
             metadata::embedded_art,
             lyrics::lyrics,
