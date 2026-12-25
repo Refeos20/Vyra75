@@ -9,10 +9,47 @@ export async function inspectControls(expected: number) {
 	const art = new Image();
 	art.src = "galaxy.png";
 	await art.decode();
+	const sky = find("galaxy");
 	requireState(
-		getComputedStyle(find("galaxy")).backgroundImage.includes("galaxy.png"),
-		"Missing backdrop",
+		getComputedStyle(find("disc"), "::before").backgroundImage.includes(
+			"galaxy.png",
+		) && sky.querySelectorAll(".star").length > 20,
+		"Missing galaxy",
 	);
+	const moving = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+	if (moving) {
+		const animations = sky.getAnimations({ subtree: true });
+		const initial = Number(animations[0]?.currentTime);
+		await new Promise((resolve) => setTimeout(resolve, 150));
+		requireState(
+			animations.length > 2 && Number(animations[0].currentTime) > initial,
+			"Galaxy motion stalled",
+		);
+	}
+	requireState(
+		!document.querySelector("strong svg") &&
+			Number.parseFloat(
+				getComputedStyle(document.querySelector("strong") as HTMLElement)
+					.fontSize,
+			) > 26,
+		"Title size",
+	);
+	const loop = find("repeat");
+	for (const mode of [
+		"songOnce",
+		"songForever",
+		"playlistOnce",
+		"playlistForever",
+		"off",
+	]) {
+		loop.click();
+		for (let n = 0; n < 100 && loop.dataset.mode !== mode; n++)
+			await new Promise((resolve) => setTimeout(resolve, 20));
+		requireState(
+			loop.dataset.mode === mode && !!find("loopTip").textContent,
+			"Repeat control",
+		);
+	}
 	find("theme").click();
 	const slider = find("hue") as HTMLInputElement;
 	const previous = slider.value;
@@ -43,5 +80,11 @@ export async function inspectControls(expected: number) {
 		"New playlist form failed",
 	);
 	find("cancelPlaylist").click();
-	return { art: art.naturalWidth, hue: true, playlist: true };
+	return {
+		moving,
+		repeat: true,
+		art: art.naturalWidth,
+		hue: true,
+		playlist: true,
+	};
 }

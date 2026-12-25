@@ -51,3 +51,11 @@ Use **All songs** to open the playlist switcher. It always includes every import
 During import, drop one JPEG, PNG or WebP into the cover editor, then zoom and drag to adjust the crop. You can still use the image picker or skip the cover.
 
 Open **Theme** in the top bar and drag the spectrum to change the accent and galaxy hue. The reset arrow restores purple. The hue is saved locally in WebView2. Playlist colors are stored independently in SQLite.
+
+## Repeat and motion
+
+The button beside Play cycles through off, repeat song once, repeat song forever, repeat playlist once and repeat playlist forever. Hover or focus it with Tab to see the current mode. Once means one extra play. Playlist once finishes the current pass before playing the list from the beginning one more time. Off stops at the end of the current song.
+
+Selecting a track captures its playlist in display order. Browsing another playlist leaves that playback queue intact. Select a track again to pick up playlist edits. The audio worker handles repeat even while minimized.
+
+The build generates the spiral texture locally using Node.js (tested with Node 26). The background follows the theme hue and respects reduced-motion preferences.

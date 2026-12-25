@@ -19,7 +19,7 @@ button[hidden],
 	color-scheme: dark;
 	accent-color: var(--accent);
 	scrollbar-width: thin;
-	scrollbar-color: #ffffff30 transparent;
+	scrollbar-color: #666078 #181523;
 	font:
 		14px "Segoe UI",
 		sans-serif;
@@ -36,12 +36,83 @@ body {
 #galaxy {
 	position: fixed;
 	inset: 0;
-	z-index: -1;
-	background:
-		linear-gradient(90deg, #090811 1%, #090811aa 38%, transparent 71%),
-		url("galaxy.png") right center / cover no-repeat;
-	filter: hue-rotate(calc((var(--hue) - 266) * 1deg));
 	pointer-events: none;
+	z-index: -1;
+	overflow: hidden;
+	background:
+		radial-gradient(ellipse at 79% 49%, #3f215f82, transparent 45%),
+		radial-gradient(ellipse at 55% 108%, #22153d, transparent 55%), #060611;
+	filter: hue-rotate(calc((var(--hue) - 266) * 1deg));
+}
+#disc {
+	position: absolute;
+	left: 79%;
+	top: 51%;
+	width: clamp(580px, 72vw, 120vh);
+	aspect-ratio: 1;
+	transform: translate(-50%, -50%) rotate(-31deg) scaleY(0.55);
+	mix-blend-mode: screen;
+}
+#disc::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: url("galaxy.png") center / contain no-repeat;
+	animation: orbit 235s linear infinite;
+}
+.star,
+.dust {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 1px;
+	aspect-ratio: 1;
+	background: #fff;
+	border-radius: 50%;
+}
+.star {
+	box-shadow:
+		0 0 5px 1px #ccb2ffbd,
+		0 0 12px 3px #8f67ff66;
+	animation: shine ease-in-out infinite;
+}
+.star:nth-child(6n)::after,
+.star:nth-child(6n)::before {
+	content: "";
+	position: absolute;
+	inset: -6px 0;
+	background: linear-gradient(transparent, white, transparent);
+	transform: scaleX(0.45);
+}
+.star:nth-child(6n)::after {
+	transform: rotate(90deg) scaleX(0.45);
+}
+@keyframes orbit {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@keyframes shine {
+	0%,
+	100%,
+	15% {
+		opacity: 0;
+	}
+	50% {
+		opacity: 0.94;
+	}
+	80% {
+		opacity: 0.19;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	#disc::before,
+	.star {
+		animation: none;
+	}
+	.star {
+		opacity: 0.48;
+	}
 }
 button,
 input {
@@ -108,21 +179,18 @@ header {
 	height: 78px;
 	flex: none;
 	padding: 0 var(--pad);
-	background: #0d0b18a8;
+	background: #0d0b18cb;
 	border-bottom: 1px solid var(--line);
 	position: relative;
 	z-index: 3;
 }
 strong {
-	font-size: 26px;
-	letter-spacing: -1.15px;
+	font-size: 36px;
+	letter-spacing: -1.6px;
 	gap: 0;
 	margin-right: auto;
 }
-strong svg {
-	color: var(--accent);
-	margin-right: 7px;
-}
+
 strong span,
 #empty svg,
 #switcher svg:where(:first-child) {
@@ -219,8 +287,8 @@ footer {
 	border: 1px solid var(--edge);
 	background: linear-gradient(
 		125deg,
-		hsl(var(--hue) 35% 15% / 0.9),
-		#100f1be8 78%
+		hsl(var(--hue) 35% 15% / 0.84),
+		#100f1bd8 78%
 	);
 	box-shadow:
 		0 14px 44px #0003,
@@ -442,7 +510,7 @@ output {
 	gap: 10px;
 }
 #current {
-	flex: 0 1 36%;
+	flex: 0 1 31%;
 	gap: 9px;
 }
 #current b {
@@ -610,4 +678,66 @@ body.drag #crop canvas {
 	#spectrum {
 		transition: none;
 	}
+}
+
+#repeat {
+	position: relative;
+	flex: none;
+	width: 40px;
+	height: 40px;
+	padding: 0;
+	background: transparent;
+	color: var(--muted);
+}
+#repeat:not([data-mode="off"]) {
+	color: var(--accent);
+	background: var(--tint);
+}
+#repeat .single,
+#repeat .many {
+	display: none;
+}
+#repeat[data-mode^="song"] .single,
+#repeat[data-mode^="playlist"] .many {
+	display: block;
+}
+#repeatCount:not(:empty) {
+	position: absolute;
+	bottom: -4px;
+	right: -5px;
+	padding: 0 3px;
+	border-radius: 6px;
+	min-width: 16px;
+	line-height: 15px;
+	font-size: 11px;
+	color: #0c0914;
+	background: var(--accent);
+}
+#loopTip {
+	pointer-events: none;
+	position: absolute;
+	bottom: calc(100% + 10px);
+	left: 50%;
+	transform: translate(-50%, 4px);
+	white-space: nowrap;
+	opacity: 0;
+	transition:
+		opacity 0.15s,
+		transform 0.15s;
+	border: 1px solid var(--edge);
+	background: #201b30;
+	box-shadow: 0 3px 14px #0006;
+	color: #fff;
+	padding: 7px 10px;
+	font-size: 12px;
+	border-radius: 8px;
+	z-index: 5;
+}
+#repeat:is(:hover, :focus-visible) #loopTip {
+	opacity: 1;
+	transform: translate(-50%, 0);
+	transition-delay: 0.45s;
+}
+#seek {
+	min-width: 54px;
 }

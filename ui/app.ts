@@ -1,11 +1,19 @@
 import "./theme.js";
+import "./stars.js";
 import { chooseCover, dropCover } from "./crop.js";
 import { time } from "./main.js";
 import { include, register, restore } from "./playlists.js";
 
 type Tags = { title: string; artist: string; genre: string; year: string };
 type Track = { id: number; tags: Tags; duration: number; cover: boolean };
-type Status = { playing: boolean; position: number };
+type Status = {
+	playing: boolean;
+	position: number;
+	mode?: Mode;
+	id?: number;
+	failure?: string;
+};
+const library = new Map<number, Track>();
 declare global {
 	interface Window {
 		__TAURI__: {
@@ -100,6 +108,7 @@ function render(t: Track) {
 }
 function add(t: Track) {
 	register(t);
+	library.set(t.id, t);
 	get("empty")?.remove();
 	const row = el("div", "row"),
 		button = el("button", "song"),
@@ -139,7 +148,54 @@ form.onsubmit = async (e) => {
 	}
 };
 get("close").onclick = () => editor.close();
+const modes = {
+	off: ["Repeat off", ""],
+	songOnce: ["Repeat song once", "1×"],
+	songForever: ["Repeat song forever", "∞"],
+	playlistOnce: ["Repeat playlist once", "1×"],
+	playlistForever: ["Repeat playlist forever", "∞"],
+} as const;
+type Mode = keyof typeof modes;
+const order = Object.keys(modes) as Mode[];
+let repeat: Mode = "off";
+const loop = get<HTMLButtonElement>("repeat");
+function showMode(mode: Mode) {
+	repeat = mode;
+	const [label, badge] = modes[mode];
+	loop.dataset.mode = mode;
+	loop.setAttribute("aria-label", `${label}. Click to change repeat mode`);
+	get("loopTip").textContent = label;
+	get("repeatCount").textContent = badge;
+}
+showMode("off");
+loop.onclick = async () => {
+	if (busy) return;
+	busy = true;
+	await transport(
+		"repeat",
+		undefined,
+		order[(order.indexOf(repeat) + 1) % order.length],
+	);
+	busy = false;
+};
+function highlight(t: Track) {
+	list.querySelector(".active")?.classList.remove("active");
+	selected = t;
+	render(t);
+	const row = get(`row${t.id}`);
+	row.classList.add("active");
+	if (!row.hidden) row.scrollIntoView({ block: "nearest" });
+	seek.max = String(t.duration);
+	seek.disabled = !t.duration;
+	get("total").textContent = t.duration ? time(t.duration) : "—";
+}
 function update(status: Status) {
+	if (status.mode && status.mode !== repeat) showMode(status.mode);
+	if (status.id && status.id !== selected?.id) {
+		const track = library.get(status.id);
+		if (track) highlight(track);
+	}
+	if (status.failure) note(status.failure);
 	playing = status.playing;
 	play.textContent = playing ? "Ⅱ" : "▶";
 	play.setAttribute("aria-label", playing ? "Pause" : "Play");
@@ -149,12 +205,17 @@ function update(status: Status) {
 	}
 }
 let serial = 0;
-async function transport(action: string, seconds?: number) {
+async function transport(action: string, seconds?: number, mode?: Mode) {
 	const n = ++serial;
 	try {
 		const result = await invoke<Status>("transport", {
 			action,
 			id: selected?.id,
+			mode,
+			tracks:
+				action === "load"
+					? Array.from(library.keys()).filter((id) => !get(`row${id}`).hidden)
+					: undefined,
 			seconds,
 		});
 		if (n === serial) update(result);
@@ -167,16 +228,11 @@ async function transport(action: string, seconds?: number) {
 async function select(t: Track) {
 	if (busy) return;
 	busy = true;
-	list.querySelector(".active")?.classList.remove("active");
-	selected = t;
-	render(t);
-	get(`row${t.id}`).classList.add("active");
+	highlight(t);
 	play.disabled = true;
 	seek.disabled = true;
 	seeking = false;
 	update({ playing: false, position: 0 });
-	seek.max = String(t.duration);
-	get("total").textContent = t.duration ? time(t.duration) : "—";
 	if (await transport("load")) {
 		play.disabled = false;
 		seek.disabled = !t.duration;
@@ -283,6 +339,7 @@ async function checkRender() {
 		"volume",
 		"pan",
 		"play",
+		"repeat",
 	];
 	const controls = required.map((id) => {
 		const element = get(id);

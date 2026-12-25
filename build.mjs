@@ -1,6 +1,7 @@
+import "./galaxy.mjs";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 
-for (const name of ["index.html", "style.css", "galaxy.png"])
+for (const name of ["index.html", "style.css"])
 	copyFileSync(`ui/${name}`, `dist/${name}`);
 // Windows ICO with one 32-bit DIB.
 const icon = Buffer.alloc(22 + 40 + 4096 + 128);
