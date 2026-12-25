@@ -1,3 +1,5 @@
+import { retime } from "./retime.js";
+
 const get = <T extends HTMLElement = HTMLElement>(id: string) =>
 	document.getElementById(id) as T;
 const { invoke } = window.__TAURI__.core;
@@ -14,6 +16,7 @@ let url = "",
 	busy = false,
 	paused = false;
 function refresh() {
+	buttons();
 	const animate =
 		open &&
 		!document.hidden &&
@@ -38,12 +41,11 @@ function refresh() {
 function release() {
 	if (url) URL.revokeObjectURL(url);
 	url = "";
+	source = undefined;
 	poster.width = poster.height = 1;
 }
-async function display(data: Uint8Array, save: boolean) {
-	const next = URL.createObjectURL(
-		new Blob([data as Uint8Array<ArrayBuffer>], { type: "image/gif" }),
-	);
+export async function display(data: Uint8Array, save: boolean) {
+	const next = gifURL(data);
 	try {
 		const test = new Image();
 		test.src = next;
@@ -51,11 +53,16 @@ async function display(data: Uint8Array, save: boolean) {
 		if (save) await invoke("store_clip", data);
 		release();
 		url = next;
+		source = data;
+		get("loops").style.setProperty(
+			"--ratio",
+			String(test.naturalWidth / test.naturalHeight),
+		);
 		poster.width = test.naturalWidth;
 		poster.height = test.naturalHeight;
 		poster.getContext("2d")?.drawImage(test, 0, 0);
 		paused = false;
-		note.textContent = `${poster.width} × ${poster.height} · ${(data.byteLength / 1048576).toFixed(2)} MB · Saved locally`;
+		note.textContent = `${poster.width} × ${poster.height} · ${(data.byteLength / 1048576).toFixed(2)} MB · On device`;
 	} catch (error) {
 		URL.revokeObjectURL(next);
 		throw error;
@@ -94,7 +101,7 @@ export async function convertVideo(
 	video.preload = "auto";
 	const src = URL.createObjectURL(blob);
 	let worker: Worker | undefined;
-	const deadline = performance.now() + 90000;
+	const deadline = performance.now() + 240000;
 	try {
 		const metadata = waitVideo(video, "loadedmetadata");
 		video.src = src;
@@ -109,8 +116,8 @@ export async function convertVideo(
 			await change;
 		}
 		const duration = video.duration;
-		if (!(duration > 0 && duration <= 15))
-			throw Error("Choose a video up to 15 seconds.");
+		if (!(duration > 0 && duration <= 50))
+			throw Error("Choose a video up to 50 seconds.");
 		const scale = Math.min(1, 360 / Math.max(w, h));
 		const canvas = document.createElement("canvas");
 		const width = Math.max(1, Math.round(w * scale)),
@@ -190,8 +197,8 @@ export function showClip(active: boolean, preview = false) {
 	if (active && !preview && !loaded && !busy) {
 		loaded = true;
 		loading = run(async () => {
-			const data = await invoke<ArrayBuffer>("load_clip");
-			if (data.byteLength) await display(new Uint8Array(data), false);
+			await library();
+			await loadSelected();
 		});
 	}
 }
@@ -213,6 +220,7 @@ export async function importClip(path: string | null) {
 						},
 					);
 		await display(gif, true);
+		await library();
 		loaded = true;
 	});
 	if (!loaded && open) showClip(true);
@@ -226,7 +234,102 @@ remove.onclick = () =>
 	void run(async () => {
 		await invoke("store_clip", new Uint8Array(0));
 		release();
-		note.textContent = "Removed from Vyra75.";
+		await library();
+		note.textContent = "Display cleared. Saved GIFs are still in Gallery.";
 	});
 document.addEventListener("visibilitychange", refresh);
 get("motion").addEventListener("change", refresh);
+
+const bank = get<HTMLSelectElement>("savedClips"),
+	nameField = get<HTMLInputElement>("clipName"),
+	speed = get<HTMLInputElement>("clipSpeed");
+const saveButton = get<HTMLButtonElement>("saveClip"),
+	deleteButton = get<HTMLButtonElement>("deleteClip");
+let source: Uint8Array | undefined;
+let confirming = false;
+type Gallery = [[number, string][], number | null];
+function buttons() {
+	bank.disabled = busy || bank.options.length < 2;
+	deleteButton.disabled = busy || !bank.value;
+	saveButton.disabled = busy || !url;
+	speed.disabled = busy || !url;
+	get<HTMLButtonElement>("hideGallery").disabled = !url;
+}
+function resetConfirm() {
+	confirming = false;
+	deleteButton.textContent = "Delete";
+}
+async function library(action = "list") {
+	const [entries, selected] = await invoke<Gallery>("gallery", {
+		action,
+		id: bank.value ? Number(bank.value) : null,
+		name: nameField.value.trim(),
+	});
+	bank.replaceChildren(
+		new Option("Saved GIFs…", ""),
+		...entries.map(([id, n]) => new Option(n, String(id))),
+	);
+	bank.value = selected ? String(selected) : "";
+	nameField.value = selected ? bank.selectedOptions[0].text : "";
+	resetConfirm();
+	buttons();
+}
+async function loadSelected() {
+	const data = await invoke<ArrayBuffer>("load_clip");
+	if (data.byteLength) await display(new Uint8Array(data), false);
+	else {
+		release();
+		note.textContent = "Choose a GIF or short video.";
+	}
+}
+saveButton.onclick = () =>
+	void run(async () => {
+		await library("save");
+		note.textContent = "Saved to Gallery.";
+	});
+bank.onchange = () =>
+	void run(async () => {
+		if (!bank.value) {
+			await library();
+			return;
+		}
+		await library("choose");
+		await loadSelected();
+	});
+deleteButton.onclick = () => {
+	if (!confirming) {
+		confirming = true;
+		deleteButton.textContent = "Confirm delete";
+		return;
+	}
+	void run(async () => {
+		await library("delete");
+		await loadSelected();
+	});
+};
+function speedText() {
+	get("clipRate").textContent = `${speed.valueAsNumber.toFixed(2)}×`;
+}
+speed.value = localStorage.getItem("clipSpeed") ?? "1";
+speedText();
+speed.oninput = speedText;
+speed.onchange = () => {
+	localStorage.setItem("clipSpeed", speed.value);
+	if (!source) return;
+	const next = gifURL(source);
+	URL.revokeObjectURL(url);
+	url = next;
+	refresh();
+};
+get("normalClip").onclick = () => {
+	speed.value = "1";
+	speedText();
+	speed.dispatchEvent(new Event("change"));
+};
+function gifURL(data: Uint8Array) {
+	return URL.createObjectURL(
+		new Blob([retime(data, speed.valueAsNumber) as Uint8Array<ArrayBuffer>], {
+			type: "image/gif",
+		}),
+	);
+}

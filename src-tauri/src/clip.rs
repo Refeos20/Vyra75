@@ -7,15 +7,15 @@ use tauri::{
 };
 use tauri_plugin_dialog::DialogExt;
 
-const MAX_VIDEO: usize = 35 * 1024 * 1024;
-const MAX_GIF: usize = 50 * 1024 * 1024;
+const MAX_VIDEO: usize = 125 * 1024 * 1024;
+const MAX_GIF: usize = 125 * 1024 * 1024;
 type Result<T> = std::result::Result<T, String>;
 
 // Inspect frame blocks before handing a compressed animation to WebView2.
 fn check_gif(data: &[u8]) -> Result<()> {
     let bad = "Invalid or incomplete GIF";
     if data.len() > MAX_GIF {
-        return Err("GIF exceeds 50 MB.".into());
+        return Err("GIF exceeds 125 MB.".into());
     }
     if !data.starts_with(b"GIF89a") && !data.starts_with(b"GIF87a") {
         return Err(bad.into());
@@ -56,8 +56,8 @@ fn check_gif(data: &[u8]) -> Result<()> {
                 frames += 1;
                 duration += delay;
                 delay = 10;
-                if duration > 2500 {
-                    return Err("Choose a GIF up to 25 seconds.".into());
+                if duration > 5000 {
+                    return Err("Choose a GIF up to 50 seconds.".into());
                 }
                 i += 10 + table(*data.get(i + 9).ok_or(bad)?);
                 if !(2..=8).contains(data.get(i).ok_or(bad)?) {
@@ -78,10 +78,10 @@ fn check_gif(data: &[u8]) -> Result<()> {
 }
 fn check_size(is_gif: bool, len: u64) -> Result<()> {
     if is_gif && len > MAX_GIF as u64 {
-        return Err("GIF exceeds 50 MB.".into());
+        return Err("GIF exceeds 125 MB.".into());
     }
     if !is_gif && len > MAX_VIDEO as u64 {
-        return Err("Video exceeds 35 MB.".into());
+        return Err("Video exceeds 125 MB.".into());
     }
     Ok(())
 }
@@ -137,22 +137,92 @@ pub async fn pick_clip(
     .map_err(message)?
 }
 fn setup(db: &Connection) -> Result<()> {
-    db.execute_batch(
-        "CREATE TABLE IF NOT EXISTS motion(id INTEGER PRIMARY KEY CHECK(id=1),gif BLOB NOT NULL)",
-    )
-    .map_err(message)
+    db.execute_batch("CREATE TABLE IF NOT EXISTS motion(id INTEGER PRIMARY KEY CHECK(id=1),gif BLOB NOT NULL);
+ CREATE TABLE IF NOT EXISTS saved_motion(id INTEGER PRIMARY KEY,name TEXT UNIQUE COLLATE NOCASE NOT NULL,gif BLOB NOT NULL);
+ CREATE TABLE IF NOT EXISTS selected_motion(id INTEGER PRIMARY KEY CHECK(id=1),choice INTEGER REFERENCES saved_motion(id) ON DELETE CASCADE);
+ CREATE TEMP VIEW IF NOT EXISTS current_motion AS SELECT gif FROM motion UNION ALL SELECT gif FROM saved_motion JOIN selected_motion ON saved_motion.id=selected_motion.choice;").map_err(message)
 }
 fn save(db: &Connection, bytes: &[u8]) -> Result<()> {
     setup(db)?;
+    if !bytes.is_empty() {
+        check_gif(bytes)?
+    }
+    let tx = db.unchecked_transaction().map_err(message)?;
+    tx.execute("DELETE FROM selected_motion", [])
+        .map_err(message)?;
     if bytes.is_empty() {
-        db.execute("DELETE FROM motion WHERE id=1", [])
+        tx.execute("DELETE FROM motion WHERE id=1", [])
             .map_err(message)?;
     } else {
-        check_gif(bytes)?;
-        db.execute("INSERT OR REPLACE INTO motion VALUES(1,?)", [bytes])
+        tx.execute("INSERT OR REPLACE INTO motion VALUES(1,?)", [bytes])
             .map_err(message)?;
     }
-    Ok(())
+    tx.commit().map_err(message)
+}
+type Gallery = (Vec<(i64, String)>, Option<i64>);
+fn manage(db: &Connection, action: &str, id: Option<i64>, name: Option<String>) -> Result<Gallery> {
+    setup(db)?;
+    let tx = db.unchecked_transaction().map_err(message)?;
+    match action {
+        "save" | "choose" => {
+            let choice = if action == "save" {
+                let label = name.as_deref().unwrap_or_default().trim();
+                if label.is_empty() || label.chars().count() > 60 {
+                    return Err("Enter a name up to 60 characters.".into());
+                }
+                if tx.execute(
+"INSERT OR IGNORE INTO saved_motion(name,gif) SELECT ?,gif FROM current_motion LIMIT 1",
+[label],
+).map_err(message)? == 0 {
+return Err("Choose a GIF and a unique name.".into());
+}
+                tx.last_insert_rowid()
+            } else {
+                id.ok_or("Choose a saved GIF.")?
+            };
+            if tx.execute(
+"INSERT OR REPLACE INTO selected_motion SELECT 1,id FROM saved_motion WHERE id=?",
+[choice],
+).map_err(message)? == 0 {
+return Err("GIF unavailable.".into());
+}
+            tx.execute("DELETE FROM motion", []).map_err(message)?;
+        }
+        "delete" => {
+            tx.execute(
+                "DELETE FROM saved_motion WHERE id=?",
+                [id.ok_or("Choose a GIF to delete.")?],
+            )
+            .map_err(message)?;
+        }
+        "list" => {}
+        _ => return Err("Unknown gallery command".into()),
+    }
+    tx.commit().map_err(message)?;
+    let selected = db
+        .query_row("SELECT choice FROM selected_motion", [], |row| row.get(0))
+        .optional()
+        .map_err(message)?;
+    let mut stmt = db
+        .prepare("SELECT id,name FROM saved_motion ORDER BY name COLLATE NOCASE")
+        .map_err(message)?;
+    let rows = stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .map_err(message)?;
+    Ok((
+        rows.collect::<rusqlite::Result<_>>().map_err(message)?,
+        selected,
+    ))
+}
+#[tauri::command]
+pub async fn gallery(
+    library: State<'_, Library>,
+    action: String,
+    id: Option<i64>,
+    name: Option<String>,
+) -> Result<Gallery> {
+    let db = library.db().map_err(message)?;
+    manage(&db, &action, id, name)
 }
 #[tauri::command]
 pub async fn store_clip(library: State<'_, Library>, request: Request<'_>) -> Result<()> {
@@ -169,7 +239,7 @@ pub async fn load_clip(library: State<'_, Library>) -> Result<Response> {
     let db = library.db().map_err(message)?;
     setup(&db)?;
     let data: Vec<u8> = db
-        .query_row("SELECT gif FROM motion WHERE id=1", [], |row| row.get(0))
+        .query_row("SELECT gif FROM current_motion", [], |row| row.get(0))
         .optional()
         .map_err(message)?
         .unwrap_or_default();
@@ -183,17 +253,17 @@ mod tests {
     use super::*;
     #[test]
     fn independent_limits() {
-        for (gif, mb) in [(true, 50), (false, 35)] {
+        for (gif, mb) in [(true, 125), (false, 125)] {
             let limit = mb * 1024 * 1024;
             assert!(check_size(gif, limit).is_ok());
             assert!(check_size(gif, limit + 1).is_err());
         }
     }
     #[test]
-    fn accepts_25_seconds_of_frames() {
+    fn accepts_50_seconds_of_frames() {
         let mut gif = b"GIF89a\x68\x01\x68\x01\x80\x00\x00\x00\x00\x00\xff\xff\xff".to_vec();
         let frame=b"\x21\xf9\x04\x00\x0a\x00\x00\x00\x2c\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02\x44\x01\x00";
-        for _ in 0..250 {
+        for _ in 0..500 {
             gif.extend_from_slice(frame)
         }
         gif.push(0x3b);
@@ -218,6 +288,23 @@ mod tests {
         assert_eq!(count(), 1);
         save(&db, &[])?;
         assert_eq!(count(), 0);
+        gif[7] = 0;
+        save(&db, &gif)?;
+        let (_, key) = manage(&db, "save", None, Some("Night".into()))?;
+        assert!(key.is_some());
+        save(&db, &gif)?;
+        let (all, second) = manage(&db, "save", None, Some("Sun".into()))?;
+        assert_eq!(all.len(), 2);
+        assert_ne!(key, second);
+        assert_eq!(manage(&db, "choose", key, None)?.1, key);
+        assert_eq!(manage(&db, "delete", second, None)?.0.len(), 1);
+        assert!(manage(&db, "save", None, Some("night".into())).is_err());
+        assert_eq!(manage(&db, "list", None, None)?.1, key);
+        let current: Vec<u8> = db
+            .query_row("SELECT gif FROM current_motion", [], |row| row.get(0))
+            .map_err(message)?;
+        assert_eq!(current, gif);
+        assert_eq!(manage(&db, "delete", key, None)?.1, None);
         Ok(())
     }
 }

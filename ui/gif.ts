@@ -2,8 +2,8 @@
 export class GifWriter {
 	private bytes = new Uint8Array(256 * 1024);
 	private reserve(n: number) {
-		const limit = 50 * 1024 * 1024;
-		if (this.pos + n > limit) throw Error("Converted GIF exceeds 50 MB.");
+		const limit = 125 * 1024 * 1024;
+		if (this.pos + n > limit) throw Error("Converted GIF exceeds 125 MB.");
 		if (this.pos + n <= this.bytes.length) return;
 		const next = new Uint8Array(Math.min(limit, this.bytes.length * 2));
 		next.set(this.bytes);

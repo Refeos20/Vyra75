@@ -1852,3 +1852,156 @@ body.clipDrag #clipTab {
 #editor {
 	width: min(94vw, 480px);
 }
+#savedClips,
+#clipName {
+	min-width: 0;
+	flex: 1;
+	background: var(--surface);
+	color: var(--ink);
+	border: 1px solid var(--edge);
+	border-radius: 8px;
+	font-size: 12px;
+	padding: 7px;
+}
+#toolPanel #loops .bus,
+#circleOptions {
+	flex-wrap: wrap;
+	gap: 6px;
+}
+#clipSpeed {
+	min-width: 64px;
+}
+#clipRate {
+	width: auto;
+}
+#waveStage {
+	position: relative;
+}
+#visual #waveStage:has(.radial) {
+	width: min(100%, 32vh);
+	aspect-ratio: 1;
+	margin: 8px auto;
+}
+#visual #waveStage #wave.radial {
+	width: 100%;
+	margin: 0;
+}
+#discArt {
+	width: 41%;
+	height: 41%;
+	position: absolute;
+	left: 29.5%;
+	top: 29.5%;
+	border-radius: 50%;
+	overflow: hidden;
+	pointer-events: none;
+	background: var(--raised);
+	font-size: 28px;
+	color: var(--accent);
+	animation: disc-spin 18s linear infinite paused;
+}
+#discArt:not([hidden]) {
+	display: grid;
+	place-items: center;
+}
+#discArt img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+@keyframes disc-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+:root:not(.no-motion) #discArt.spinning {
+	animation-play-state: running;
+}
+@media (prefers-reduced-motion: reduce) {
+	#discArt {
+		animation: none;
+	}
+}
+#circleOptions:not([hidden]) {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	font-size: 12px;
+}
+#hideVisual {
+	font-size: 12px;
+	padding: 6px;
+}
+#toolPanel .returnTools {
+	display: none;
+}
+#toolPanel .bare {
+	position: relative;
+	gap: 0;
+}
+#toolPanel .bare > :not(#clipStage, #waveStage, .returnTools) {
+	display: none;
+}
+#toolPanel .bare .returnTools {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	position: absolute;
+	z-index: 4;
+	top: 3px;
+	right: 3px;
+	width: 36px;
+	height: 36px;
+	color: white;
+	font-size: 22px;
+	border-radius: 50%;
+	background: #08091088;
+	opacity: 0;
+	transition: opacity 0.15s;
+}
+#toolPanel .bare .returnTools:is(:hover, :focus-visible) {
+	opacity: 1;
+}
+#toolPanel:has(> .bare:not([hidden])) {
+	padding: 0;
+	overflow: hidden;
+	border: 0;
+	width: min(100%, calc((100vh - 286px) * var(--media-ratio, 1)));
+	justify-self: center;
+	align-self: start;
+	background: none;
+	box-shadow: none;
+}
+#toolPanel .bare #clipStage {
+	min-height: 0;
+	border: none;
+	background: none;
+	aspect-ratio: var(--ratio);
+	width: 100%;
+}
+#toolPanel .bare :is(#clipPoster, #clipView) {
+	width: 100%;
+	height: 100%;
+	max-height: none;
+	object-fit: contain;
+}
+#toolPanel .bare #waveStage {
+	width: 100%;
+	margin: 0;
+}
+@media (max-width: 830px) {
+	#visual #waveStage:has(.radial) {
+		width: 130px;
+	}
+	#toolPanel:has(> .bare:not([hidden])) {
+		flex: 0 1 auto;
+		width: min(100%, calc(110px * var(--media-ratio, 1)));
+		height: auto;
+		margin-inline: auto;
+	}
+}
+@media (hover: none) {
+	#toolPanel .bare .returnTools {
+		opacity: 0.7;
+	}
+}

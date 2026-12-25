@@ -231,6 +231,7 @@ fn main() {
             tempo::analyze_bpm,
             clip::pick_clip,
             clip::load_clip,
+            clip::gallery,
             clip::store_clip,
             arrange::edit_ranges,
             arrange::save_ranges,

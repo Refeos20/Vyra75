@@ -37,3 +37,10 @@ test("power widens differences around a stable midpoint in both channels", () =>
 	visualContrast(samples, 100, result);
 	assert.ok(result.every((v) => v === 0));
 });
+test("GIF speed modifies delays without changing the saved file",async()=>{
+ const {retime}=await import("../dist/retime.js");
+ const source=new Uint8Array(23);source.set([33,249,4,0,10,0,0,0,59],13);
+ assert.equal(retime(source,2)[17],5);
+ assert.equal(retime(source,0.5)[17],20);
+ assert.equal(source[17],10);
+});

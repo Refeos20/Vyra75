@@ -44,6 +44,13 @@ export async function inspectControls(expected: number) {
 		wave.width === wave.height && ctx.getImageData(256, 147, 1, 1).data[3] > 0,
 		"Circle mode",
 	);
+	requireState(visible("circleOptions"), "Circular cover options");
+	find("hideVisual").click();
+	requireState(
+		!visible("waveMode") && visible("wave") && visible("showVisual"),
+		"Clean circular view",
+	);
+	find("showVisual").click();
 	mode.value = "center";
 	mode.dispatchEvent(new Event("input"));
 	requireState(pixel(75) > 0 && pixel(148) === 0, "Center mode");
@@ -334,7 +341,23 @@ export async function inspectControls(expected: number) {
 	dragTarget("leave");
 	find("clipTab").click();
 	requireState(visible("clipStage") && visible("pickClip"), "Loops panel");
+	requireState(
+		visible("savedClips") && visible("clipSpeed"),
+		"Gallery controls",
+	);
 	const gifBytes = await inspectConversion();
+	find("hideGallery").click();
+	await new Promise(requestAnimationFrame);
+	const bounds = find("toolPanel").getBoundingClientRect();
+	requireState(
+		visible("showGallery") &&
+			!visible("pickClip") &&
+			bounds.width > 0 &&
+			Math.abs(bounds.width - (bounds.height * 16) / 9) < 2,
+		`Gallery fit ${bounds.width} by ${bounds.height}`,
+	);
+	find("showGallery").click();
+	requireState(visible("pickClip"), "Gallery restore");
 	find("visualTab").click();
 	return {
 		moving,
@@ -357,7 +380,7 @@ export async function inspectControls(expected: number) {
 // Short, silent test frames exercise the actual WebView decoder, worker,
 // GIF decoder and binary IPC. Smoke-mode storage uses an in-memory database.
 async function inspectConversion() {
-	const { convertVideo } = await import("./clip.js");
+	const { convertVideo, display, showClip } = await import("./clip.js");
 	const canvas = document.createElement("canvas");
 	canvas.width = 160;
 	canvas.height = 90;
@@ -406,6 +429,8 @@ async function inspectConversion() {
 		} finally {
 			URL.revokeObjectURL(url);
 		}
+		await display(encoded, false);
+		showClip(true, true);
 		return encoded.byteLength;
 	} finally {
 		for (const t of stream.getTracks()) t.stop();

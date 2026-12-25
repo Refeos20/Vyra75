@@ -4,6 +4,7 @@ import { arrange } from "./arrange.js";
 import { bannerPicker, bindBanner } from "./banners.js";
 import { chooseCover, dropCover } from "./crop.js";
 import { grip } from "./drag.js";
+import { displayArt, spinArt } from "./focus.js";
 import { progress } from "./lab.js";
 import { time } from "./main.js";
 import {
@@ -153,7 +154,10 @@ function render(t: Track) {
 	row.children[1].textContent = [t.tags.genre, t.tags.year]
 		.filter(Boolean)
 		.join(" · ");
-	if (t === selected) song(get("current"), t);
+	if (t === selected) {
+		song(get("current"), t);
+		displayArt(t.id, t.cover);
+	}
 }
 async function control(command: Command) {
 	const n = ++serial;
@@ -186,6 +190,7 @@ get("confirmDelete").onclick = async () => {
 		get("empty").hidden = count > 0 || scope() !== 0;
 		if (track === selected) {
 			selected = undefined;
+			displayArt();
 			displayMix();
 			const current = get("current");
 			const cover = current.querySelector(".cover");
@@ -422,6 +427,7 @@ function update(status: Status) {
 	}
 	if (status.failure) note(status.failure);
 	playing = status.playing;
+	spinArt(playing);
 	schedulePoll();
 	if (status.pending) {
 		syncPanel(playing, status.pending);
