@@ -3,6 +3,7 @@
 
 mod arrange;
 mod audio;
+mod clip;
 mod contour;
 mod dsp;
 mod key;
@@ -142,7 +143,7 @@ fn smoke_mode() -> bool {
 fn rendered(app: tauri::AppHandle, detail: String) {
     eprintln!("Vyra75 painted: {detail}");
     if smoke_mode() {
-        app.exit(0);
+        app.exit(i32::from(detail.contains(r#""checks":{"error":"#)));
     }
 }
 
@@ -195,6 +196,9 @@ fn main() {
             stats::statistics,
             spectrum::spectrum,
             tempo::analyze_bpm,
+            clip::pick_clip,
+            clip::load_clip,
+            clip::store_clip,
             arrange::edit_ranges,
             arrange::save_ranges,
             arrange::waveform,

@@ -1,3 +1,4 @@
+import { importClip, showClip } from "./clip.js";
 import { analyzer } from "./lab.js";
 import { visualContrast } from "./main.js";
 import { tempoPanel } from "./tempo.js";
@@ -40,6 +41,7 @@ function applyEffects() {
 let panel = "visual";
 function activate(name: string) {
 	panel = name;
+	showClip(name === "loops");
 	tempoPanel(name === "tempo" || name === "timegrid");
 	if (timer !== undefined) {
 		clearInterval(timer);
@@ -60,6 +62,10 @@ function activate(name: string) {
 for (const button of tabs)
 	button.onclick = () => activate(button.dataset.panel as string);
 
+export function dropClip(path: string) {
+	activate("loops");
+	importClip(path);
+}
 let playing = false;
 let timer: number | undefined;
 let sampling = false;
@@ -82,16 +88,20 @@ function draw() {
 		wave.width = radial ? 512 : 720;
 		wave.height = radial ? 512 : 150;
 	}
-	wave.setAttribute(
-		"aria-label",
-		mode.value === "center"
-			? "Stereo level history"
-			: `${mode.value} frequency spectrum`,
-	);
+	if (wave.dataset.mode !== mode.value) {
+		wave.dataset.mode = mode.value;
+		wave.setAttribute(
+			"aria-label",
+			mode.value === "center"
+				? "Stereo level history"
+				: `${mode.value} frequency spectrum`,
+		);
+	}
 	const { width: w, height: h } = wave;
 	const step = w / 42,
 		margin = step * 0.14;
-	visualContrast(readings, strength.valueAsNumber, heights);
+	if (!radial && mode.value === "center")
+		visualContrast(readings, strength.valueAsNumber, heights);
 	const ground = mode.value !== "center";
 	ctx.clearRect(0, 0, w, h);
 	ctx.fillStyle = color;

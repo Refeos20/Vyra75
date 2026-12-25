@@ -5,7 +5,13 @@ import { chooseCover, dropCover } from "./crop.js";
 import { grip } from "./drag.js";
 import { progress } from "./lab.js";
 import { time } from "./main.js";
-import { type Command, connect, enqueue, syncPanel } from "./panels.js";
+import {
+	type Command,
+	connect,
+	dropClip,
+	enqueue,
+	syncPanel,
+} from "./panels.js";
 import {
 	include,
 	register,
@@ -35,7 +41,10 @@ declare global {
 	interface Window {
 		__TAURI__: {
 			core: {
-				invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T>;
+				invoke<T>(
+					cmd: string,
+					args?: Record<string, unknown> | Uint8Array,
+				): Promise<T>;
 			};
 			webview: {
 				getCurrentWebview(): {
@@ -517,6 +526,11 @@ async function init() {
 		);
 		if (payload.type === "drop") {
 			if (get<HTMLDialogElement>("crop").open) dropCover(payload.paths);
+			else if (
+				payload.paths.length === 1 &&
+				/\.(gif|mp4|mov|webm|m4v)$/i.test(payload.paths[0])
+			)
+				dropClip(payload.paths[0]);
 			else batch(payload.paths).catch(note);
 		}
 	});
@@ -536,6 +550,7 @@ async function checkRender() {
 		"tempoTab",
 		"contourTab",
 		"timegridTab",
+		"clipTab",
 		"openStats",
 		"list",
 		"volume",
@@ -568,7 +583,9 @@ async function checkRender() {
 	)
 		throw Error("No styled first paint");
 	const checks = (await invoke<boolean>("smoke_mode"))
-		? await (await import("./smoke.js")).inspectControls(count)
+		? await (await import("./smoke.js"))
+				.inspectControls(count)
+				.catch((error) => ({ error: String(error) }))
 		: undefined;
 	await invoke("rendered", {
 		detail: JSON.stringify({

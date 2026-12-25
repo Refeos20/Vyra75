@@ -1694,3 +1694,49 @@ section.lab:is(#contour, #timegrid) canvas {
 		width: 128px;
 	}
 }
+#loops:not([hidden]) {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 10px;
+}
+#toolPanel #loops h2 {
+	margin: 0;
+}
+#toolPanel #loops button {
+	padding: 7px 10px;
+	font-size: 13px;
+}
+#clipStage {
+	display: grid;
+	place-items: center;
+	min-height: 110px;
+	overflow: hidden;
+	border: 1px dashed var(--edge);
+	background: var(--tint);
+	border-radius: 13px;
+}
+#clipEmpty {
+	padding: 24px;
+	text-align: center;
+	color: var(--accent);
+	font-size: 14px;
+}
+#clipView,
+#clipPoster {
+	width: 100%;
+	height: auto;
+	max-height: clamp(130px, 32vh, 400px);
+	object-fit: contain;
+}
+#loops small {
+	line-height: 1.55;
+	color: var(--muted);
+	overflow-wrap: anywhere;
+}
+@media (max-width: 830px) {
+	#tabs {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-template-rows: repeat(3, 1fr);
+		width: 108px;
+	}
+}

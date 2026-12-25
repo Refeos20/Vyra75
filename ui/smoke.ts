@@ -298,8 +298,13 @@ export async function inspectControls(expected: number) {
 		"Stats missing",
 	);
 	find("closeStats").click();
+	find("clipTab").click();
+	requireState(visible("clipStage") && visible("pickClip"), "Loops panel");
+	const gifBytes = await inspectConversion();
+	find("visualTab").click();
 	return {
 		moving,
+		gifBytes,
 		repeat: true,
 		cover: expected > 0,
 		visual: true,
@@ -313,4 +318,59 @@ export async function inspectControls(expected: number) {
 		hue: true,
 		playlist: true,
 	};
+}
+
+// Short, silent test frames exercise the actual WebView decoder, worker,
+// GIF decoder and binary IPC. Smoke-mode storage uses an in-memory database.
+async function inspectConversion() {
+	const { convertVideo } = await import("./clip.js");
+	const canvas = document.createElement("canvas");
+	canvas.width = 160;
+	canvas.height = 90;
+	const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
+	const stream = canvas.captureStream(12);
+	const recorder = new MediaRecorder(stream, {
+		mimeType: "video/webm;codecs=vp8",
+	});
+	const chunks: Blob[] = [];
+	recorder.ondataavailable = (e) => chunks.push(e.data);
+	const result = new Promise<Blob>((resolve, reject) => {
+		recorder.onstop = () => resolve(new Blob(chunks, { type: "video/webm" }));
+		recorder.onerror = () => reject(Error("Fixture recording failed"));
+	});
+	try {
+		recorder.start();
+		for (let i = 0; i < 6; i++) {
+			const grad = ctx.createLinearGradient(0, 0, 160, 90);
+			grad.addColorStop(0, "#ff4040");
+			grad.addColorStop(1, "#3010ff");
+			ctx.fillStyle = grad;
+			ctx.fillRect(0, 0, 160, 90);
+			ctx.fillStyle = "white";
+			ctx.fillRect(30 + i * 12, 32, 14, 14);
+			await new Promise((resolve) => setTimeout(resolve, 95));
+		}
+		recorder.stop();
+		const encoded = await convertVideo(await result, () => {});
+		await window.__TAURI__.core.invoke("store_clip", encoded);
+		const url = URL.createObjectURL(
+			new Blob([encoded.slice().buffer], { type: "image/gif" }),
+		);
+		try {
+			const image = new Image();
+			image.src = url;
+			await image.decode();
+			ctx.drawImage(image, 0, 0);
+			if (
+				image.naturalWidth !== 160 ||
+				ctx.getImageData(150, 80, 1, 1).data[2] < 150
+			)
+				throw Error("GIF pixels missing");
+		} finally {
+			URL.revokeObjectURL(url);
+		}
+		return encoded.byteLength;
+	} finally {
+		for (const t of stream.getTracks()) t.stop();
+	}
 }
