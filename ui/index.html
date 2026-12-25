@@ -52,12 +52,16 @@
 </section>
 <section class="lab" id="timegrid" hidden>
 <div class="bus"><h2>Timegrid</h2><label><input id="gridOn" type="checkbox"> Enable</label></div>
-<div class="bus"><select aria-label="Pattern" id="pattern"><option>Custom</option><option>Clean</option><option>Half speed</option><option>Reverse</option><option>Stutter</option><option>Turntable stop</option><option>Gate</option><option>Pump</option></select><select id="length" aria-label="Loop length"><option value="1">1 beat</option><option value="2">2 beats</option><option selected value="4">4 beats</option></select></div>
+<div class="bus"><select aria-label="Pattern" id="pattern"><option>Custom</option><option>Clean</option><option>Half speed</option><option>Reverse</option><option>Stutter</option><option>Turntable stop</option><option>Gate</option><option>Pump</option></select><select id="length" aria-label="Loop length"><option value="1">1 beat</option><option value="2">2 beats</option><option value="3">3 beats</option><option selected value="4">4 beats</option></select></div>
 <div class="bus"><button type="button" id="timeLane">Time</button><button type="button" id="volLane">Volume</button><button id="clearLane" type="button">Clear lane</button></div>
 <canvas id="sequence" width="720" height="340" aria-label="Draw time or volume over 16 steps"></canvas>
 <div id="steps"></div>
 <label>Start<input id="startPoint" type="range" min="0" max="1000"><output id="startLabel"></output></label>
 <label>End<input id="endPoint" type="range" min="0" max="1000"><output id="endLabel"></output></label>
+<label>Time depth<input id="timeDepth" type="range" min="0" max="100" value="100"><output id="timePct"></output></label>
+<label>Gate depth<input id="gateDepth" type="range" min="0" max="100" value="100"><output id="gatePct"></output></label>
+<label>Blend<input id="softness" type="range" min="1" max="40" value="8"><output id="blendLabel"></output></label>
+<div class="bus"><label><input id="snapGrid" type="checkbox" checked> Snap to 1/16</label><button type="button" id="joinGrid">Join steps</button></div>
 <label>Mix<input id="gridMix" type="range" min="0" max="100" value="100"><output id="mixLabel"></output></label>
 <div class="bus"><small id="syncTempo">120 BPM</small><button type="button" id="saveSlot">Save</button><button type="button" id="loadSlot">Load</button><select id="slots" aria-label="Load slot"><option>1</option><option>2</option><option>3</option><option>4</option></select></div>
 <small id="gridTip">Drag to draw. Select a step to edit its endpoints.</small>

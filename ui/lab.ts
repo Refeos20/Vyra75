@@ -248,6 +248,16 @@ function drawGrid() {
 	const x = (phase - Math.floor(phase)) * 720;
 	line(gc, x, 0, x, 340, "white", 3);
 }
+const depth = input("timeDepth"),
+	gate = input("gateDepth"),
+	blend = input("softness");
+depth.oninput = gate.oninput = blend.oninput = renderGrid;
+get("joinGrid").onclick = () => {
+	steps.forEach((v, i) => {
+		if (i < 15) v[lane + 1] = steps[i + 1][lane];
+	});
+	editGrid();
+};
 let pending = false;
 function renderGrid() {
 	get("timeLane").setAttribute("aria-pressed", String(!lane));
@@ -265,6 +275,9 @@ function renderGrid() {
 			? `${v.valueAsNumber / 10}%`
 			: `${((v.valueAsNumber * Number(length.value)) / 1000).toFixed(2)} b`;
 	}
+	get("timePct").textContent = `${depth.value}%`;
+	get("gatePct").textContent = `${gate.value}%`;
+	get("blendLabel").textContent = `${blend.value} ms`;
 	get("mixLabel").textContent = `${mix.value}%`;
 	get("syncTempo").textContent = `${tempo} BPM`;
 	drawGrid();
@@ -273,7 +286,16 @@ function renderGrid() {
 	requestAnimationFrame(() => {
 		pending = false;
 		void invoke("timegrid", {
-			steps,
+			softness: blend.valueAsNumber,
+			steps: steps.map((row) =>
+				row.map((v, i) =>
+					Math.round(
+						i < 2
+							? (v * depth.valueAsNumber) / 100
+							: 1000 - ((1000 - v) * gate.valueAsNumber) / 100,
+					),
+				),
+			),
 			settings: [
 				Math.round(tempo * 10),
 				Math.round(offset * 1000),
@@ -330,7 +352,15 @@ let previous = -1;
 function paint(e: PointerEvent) {
 	const [x, y] = point(seq, e);
 	step = Math.min(15, Math.floor(x * 16));
-	const v = Math.round(1000 * (lane ? 1 - y : y));
+	const level = clamp((340 * y - 10) / 320);
+	const v = Math.round(
+		1000 *
+			(lane
+				? 1 - level
+				: input("snapGrid").checked
+					? Math.round(level * 16) / 16
+					: level),
+	);
 	const from = previous < 0 ? step : previous;
 	for (let i = Math.min(from, step); i <= Math.max(from, step); i++) {
 		const val =
@@ -356,7 +386,14 @@ seq.onpointermove = (e) => {
 get("saveSlot").onclick = () => {
 	localStorage.setItem(
 		`timegrid-${slots.value}`,
-		JSON.stringify([steps, length.value, mix.value]),
+		JSON.stringify([
+			steps,
+			length.value,
+			mix.value,
+			depth.value,
+			gate.value,
+			blend.value,
+		]),
 	);
 	get("gridTip").textContent = `Saved to slot ${slots.value}`;
 };
@@ -367,7 +404,14 @@ get("loadSlot").onclick = () => {
 			"Empty slot. Choose Save to store this pattern.";
 		return;
 	}
-	[steps, length.value, mix.value] = JSON.parse(raw);
+	[
+		steps,
+		length.value,
+		mix.value,
+		depth.value = "100",
+		gate.value = "100",
+		blend.value = "8",
+	] = JSON.parse(raw);
 	on.checked = true;
 	get("gridTip").textContent = `Loaded slot ${slots.value}`;
 	editGrid();

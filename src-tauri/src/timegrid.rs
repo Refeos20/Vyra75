@@ -4,9 +4,20 @@ use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 pub struct Controls {
     steps: [AtomicU64; 16],
     settings: AtomicU64,
+    softness: AtomicU64,
 }
 #[tauri::command]
-pub fn timegrid(player: tauri::State<Player>, steps: [[u16; 4]; 16], settings: [u16; 4]) {
+pub fn timegrid(
+    player: tauri::State<Player>,
+    steps: [[u16; 4]; 16],
+    settings: [u16; 4],
+    softness: Option<u16>,
+) {
+    player
+        .levels
+        .8
+        .softness
+        .store(softness.unwrap_or(8).clamp(1, 40) as u64, Relaxed);
     player.levels.8.set(steps, settings);
 }
 impl Controls {
@@ -36,9 +47,13 @@ pub struct Grid {
     target: f32,
     mix: f32,
     clock: u8,
-    last: usize,
-    previous: [f32; 2],
-    tail: [f32; 2],
+    last_delay: f32,
+    last_volume: f32,
+    slope: f32,
+    tail_delay: f32,
+    tail_gain: f32,
+    tail_slope: f32,
+    fade_step: f32,
     fade: f32,
 }
 impl Grid {
@@ -54,17 +69,22 @@ impl Grid {
             target: 0.,
             mix: 0.,
             clock: 0,
-            last: 16,
-            previous: [0.; 2],
-            tail: [0.; 2],
+            last_delay: 0.,
+            last_volume: 1.,
+            slope: 0.,
+            tail_delay: 0.,
+            tail_gain: 1.,
+            tail_slope: 0.,
+            fade_step: 1.,
             fade: 0.,
         }
     }
     pub fn reset(&mut self) {
         self.valid = 0;
         self.fade = 0.;
-        self.last = 16;
-        self.previous = [0.; 2];
+        self.last_delay = 0.;
+        self.last_volume = 1.;
+        self.slope = 0.;
     }
     fn delayed(&self, delay: f32) -> [f32; 2] {
         let n = self.history.len();
@@ -99,6 +119,7 @@ impl Grid {
             self.offset = offset as f64 * 0.001;
             self.beats = beats.clamp(1., 4.) as f64;
             self.target = mix.min(100.) * 0.01;
+            self.fade_step = 1000. / (controls.softness.load(Relaxed).max(1) as f32 * self.rate);
         }
         self.clock = (self.clock + 1) & 63;
         if self.mix == 0. && self.target == 0. {
@@ -110,22 +131,36 @@ impl Grid {
         let i = p as usize;
         let [a, b, x, y] = unpack(controls.steps[i].load(Relaxed));
         let frac = p.fract() as f32;
-        let delay = (a + (b - a) * frac).min(1000.) * 0.001 * cycle as f32 * self.rate / speed;
+        let span = cycle as f32 * self.rate / speed;
+        let delay = (a + (b - a) * frac).min(1000.) * 0.001 * span;
+        // Wait for real history after a seek instead of reading stale samples.
+        let delay = if delay < self.valid.min(n - 2) as f32 {
+            delay
+        } else {
+            0.
+        };
         let volume = (x + (y - x) * frac).min(1000.) * 0.001;
-        let shifted = self.delayed(delay);
-        if self.last != i {
-            // Smooth only discontinuities. A continuous envelope must not
-            // freeze the signal at every step boundary.
-            let [_, end, _, amp] = unpack(controls.steps[(i + 15) % 16].load(Relaxed));
-            self.last = i;
-            self.fade = if a != end || x != amp { 1. } else { 0. };
-            self.tail = self.previous;
+        // Continue playing the outgoing head through a short raised-cosine fade.
+        if (delay - self.last_delay - self.slope).abs() > 1.5
+            || (volume - self.last_volume).abs() > 0.05
+        {
+            self.fade = 1.;
+            self.tail_delay = self.last_delay;
+            self.tail_slope = self.slope;
+            self.tail_gain = self.last_volume;
         }
-        self.fade = (self.fade - 800. / self.rate).max(0.);
-        self.previous = std::array::from_fn(|c| {
-            shifted[c] * volume * (1. - self.fade) + self.tail[c] * self.fade
-        });
-        std::array::from_fn(|c| input[c] + self.mix * (self.previous[c] - input[c]))
+        self.last_delay = delay;
+        self.last_volume = volume;
+        self.slope = if delay > 0. { (b - a) * 0.016 } else { 0. };
+        let mut wet = self.delayed(delay).map(|s| s * volume);
+        if self.fade > 0. {
+            self.tail_delay = (self.tail_delay + self.tail_slope).max(0.);
+            let tail = self.delayed(self.tail_delay);
+            self.fade = (self.fade - self.fade_step.max(64. / span)).max(0.);
+            let t = 0.5 - 0.5 * (self.fade * std::f32::consts::PI).cos();
+            wet = std::array::from_fn(|c| wet[c] * (1. - t) + tail[c] * self.tail_gain * t);
+        }
+        std::array::from_fn(|c| input[c] + self.mix * (wet[c] - input[c]))
     }
 }
 #[cfg(test)]
@@ -139,6 +174,21 @@ mod tests {
         for i in 0..25000 {
             let f = [(i as f32 * 0.1).sin(), -0.1];
             assert_eq!(grid.process(&controls, f, i as f64 / 48000., 1.), f);
+        }
+    }
+    #[test]
+    fn jump_keeps_outgoing_head_moving() {
+        let c = Controls::default();
+        c.softness.store(20, Relaxed);
+        c.set([[0, 0, 1000, 1000]; 16], [1200, 0, 4, 100]);
+        let mut g = Grid::new(48000);
+        for i in 0..6000 {
+            g.process(&c, [i as f32; 2], i as f64 / 48000., 1.);
+        }
+        c.set([[10, 10, 1000, 1000]; 16], [1200, 0, 4, 100]);
+        for i in 6000..6005 {
+            let s = g.process(&c, [i as f32; 2], i as f64 / 48000., 1.);
+            assert!((s[0] - i as f32).abs() < 0.1);
         }
     }
     #[test]
