@@ -1,6 +1,13 @@
 import { saveOrder, scope, visibleIds } from "./playlists.js";
 
-let saving = false;
+let saving = false,
+	settling = false;
+const reduced = () =>
+	document.documentElement.classList.contains("no-motion") ||
+	matchMedia("(prefers-reduced-motion: reduce)").matches;
+const clamp = (v: number, lo: number, hi: number) =>
+	Math.min(hi, Math.max(lo, v));
+
 export function grip(
 	id: number,
 	row: HTMLElement,
@@ -11,80 +18,156 @@ export function grip(
 	handle.className = "grip";
 	handle.type = "button";
 	handle.textContent = "⠿";
-	handle.title = "Drag to reorder or use ↑ and ↓";
+	handle.title = "Drag anywhere on the song, or use ↑ and ↓ here";
 	handle.setAttribute("aria-label", "Move song up or down");
 	const list = document.getElementById("list") as HTMLElement;
-	let dragging = false,
-		frame = 0,
-		y = 0;
-	const order = () =>
-		Array.from(list.querySelectorAll<HTMLElement>(".row:not([hidden])"), (el) =>
-			Number(el.dataset.id),
-		);
-	const commit = async (ids: number[]) => {
-		if (ids.join() === visibleIds().join()) return;
+
+	async function commit(ids: number[], from: number, to: number) {
+		if (from === to || saving) return;
 		const key = scope();
+		ids.splice(from, 1);
+		ids.splice(to, 0, id);
 		saving = true;
 		try {
 			await saveOrder(ids);
 			changed(key, ids);
 		} catch (e) {
-			for (const n of visibleIds())
-				list.append(document.getElementById(`row${n}`) as HTMLElement);
 			report(e);
 		} finally {
 			saving = false;
 		}
-	};
+	}
 	handle.onkeydown = (e) => {
-		if (saving || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
+		if (saving || settling || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
 		e.preventDefault();
 		const ids = visibleIds(),
-			index = ids.indexOf(id),
-			to = index + (e.key === "ArrowUp" ? -1 : 1);
-		if (to < 0 || to >= ids.length) return;
-		ids.splice(index, 1);
-		ids.splice(to, 0, id);
-		commit(ids).then(() => handle.focus());
+			index = ids.indexOf(id);
+		const to = clamp(index + (e.key === "ArrowUp" ? -1 : 1), 0, ids.length - 1);
+		commit(ids, index, to).then(() => handle.focus());
 	};
-	function move() {
-		const bounds = list.getBoundingClientRect();
-		if (y < bounds.top + 28) list.scrollTop -= 8;
-		else if (y > bounds.bottom - 28) list.scrollTop += 8;
-		const target = document
-			.elementFromPoint(
-				bounds.left + bounds.width / 2,
-				Math.max(bounds.top + 9, Math.min(bounds.bottom - 9, y)),
-			)
-			?.closest(".row");
-		if (target && target !== row && target.parentElement === list) {
-			const box = target.getBoundingClientRect();
-			if (y < box.top + box.height / 2) target.before(row);
-			else target.after(row);
+	row.ondragstart = (e) => e.preventDefault();
+	row.onpointerdown = (e) => {
+		if (saving || settling || !e.isPrimary || e.button !== 0) return;
+		const button = (e.target as Element).closest("button");
+		if (button && button !== handle && !button.classList.contains("song"))
+			return;
+		const start = e.clientY;
+		const scroll = list.scrollTop;
+		let y = start,
+			frame = 0,
+			from = 0,
+			to = 0,
+			step = 0,
+			offset = 0;
+		let ids: number[] = [];
+		let moving = false;
+		const displaced = new Set<HTMLElement>();
+		function shift(target: number) {
+			if (target === to) return;
+			for (const item of displaced) item.style.removeProperty("transform");
+			displaced.clear();
+			to = target;
+			for (let i = Math.min(from, to); i <= Math.max(from, to); i++) {
+				if (i === from) continue;
+				const item = document.getElementById(`row${ids[i]}`);
+				if (!item) continue;
+				item.style.transform = `translateY(${to > from ? -step : step}px)`;
+				displaced.add(item);
+			}
 		}
-		frame = requestAnimationFrame(move);
-	}
-	handle.onpointerdown = (e) => {
-		if (e.button !== 0 || saving) return;
-		e.preventDefault();
-		y = e.clientY;
-		dragging = true;
-		// Capture on the stationary container while rows move.
-		list.setPointerCapture(e.pointerId);
-		row.classList.add("moving");
-		list.onpointermove = (event) => {
+		function paint() {
+			frame = 0;
+			const bounds = list.getBoundingClientRect();
+			const before = list.scrollTop;
+			const edge =
+				clamp(y - bounds.bottom + 34, 0, 34) -
+				clamp(bounds.top + 34 - y, 0, 34);
+			if (edge) list.scrollTop += edge * 0.25;
+			const delta = clamp(
+				y - start + list.scrollTop - scroll,
+				-from * step,
+				(ids.length - 1 - from) * step,
+			);
+			const distance = delta - offset;
+			offset +=
+				reduced() || Math.abs(distance) < 0.4 ? distance : distance * 0.52;
+			row.style.transform = `translate3d(0,${offset}px,0)`;
+			shift(from + Math.round(delta / step));
+			if (
+				!frame &&
+				(Math.abs(offset - delta) > 0.1 || list.scrollTop !== before)
+			)
+				frame = requestAnimationFrame(paint);
+		}
+		function move(event: PointerEvent) {
+			if (event.pointerId !== e.pointerId) return;
 			y = event.clientY;
-		};
-		list.onlostpointercapture = () => {
-			if (!dragging) return;
-			dragging = false;
+			if (!moving) {
+				if (Math.abs(y - start) < 6) return;
+				ids = visibleIds();
+				from = to = ids.indexOf(id);
+				if (from < 0 || ids.length < 2) return;
+				moving = true;
+				step = row.getBoundingClientRect().height;
+				list.setPointerCapture(e.pointerId);
+				list.classList.add("sorting");
+				row.classList.add("moving");
+			}
+			if (!frame) frame = requestAnimationFrame(paint);
+		}
+		function preventClick(event: MouseEvent) {
+			event.preventDefault();
+			event.stopImmediatePropagation();
+		}
+		function finish(event: PointerEvent) {
+			if (event.pointerId !== e.pointerId) return;
+			window.removeEventListener("pointermove", move);
+			window.removeEventListener("pointerup", finish);
+			window.removeEventListener("pointercancel", finish);
+			if (!moving) return;
 			cancelAnimationFrame(frame);
-			row.classList.remove("moving");
-			list.onpointermove = null;
-			list.onlostpointercapture = null;
-			commit(order());
-		};
-		frame = requestAnimationFrame(move);
+			window.addEventListener("click", preventClick, true);
+			setTimeout(
+				() => window.removeEventListener("click", preventClick, true),
+				0,
+			);
+			if (event.type === "pointercancel" || ids.join() !== visibleIds().join())
+				to = from;
+			else
+				to = clamp(
+					from +
+						Math.round(
+							(event.clientY - start + list.scrollTop - scroll) / step,
+						),
+					0,
+					ids.length - 1,
+				);
+			const end = (to - from) * step;
+			const landing = reduced()
+				? null
+				: row.animate(
+						[
+							{ transform: `translateY(${offset}px)` },
+							{ transform: `translateY(${end}px)` },
+						],
+						{ duration: 120, easing: "ease-out", fill: "forwards" },
+					);
+			settling = true;
+			Promise.resolve(landing?.finished)
+				.catch(() => {})
+				.then(() => commit(ids, from, to))
+				.finally(() => {
+					settling = false;
+					landing?.cancel();
+					list.classList.remove("sorting");
+					row.classList.remove("moving");
+					row.style.removeProperty("transform");
+					for (const item of displaced) item.style.removeProperty("transform");
+				});
+		}
+		window.addEventListener("pointermove", move);
+		window.addEventListener("pointerup", finish);
+		window.addEventListener("pointercancel", finish);
 	};
 	return handle;
 }

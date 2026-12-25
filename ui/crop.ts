@@ -13,7 +13,7 @@ let bitmap: ImageBitmap | undefined,
 	y = 0,
 	request = 0;
 function draw() {
-	ctx.fillStyle = "#231f36";
+	ctx.fillStyle = getComputedStyle(dialog).backgroundColor;
 	ctx.fillRect(0, 0, 512, 512);
 	if (!bitmap) {
 		ctx.fillStyle = "#bbb";
@@ -98,7 +98,8 @@ async function loadImage(source: Promise<Blob>) {
 get("cancel").onclick = () => dialog.close("");
 get("skip").onclick = () => dialog.close("skip");
 use.onclick = () => dialog.close("use");
-export function chooseCover(name: string) {
+export function chooseCover(name: string, editing = false) {
+	get("skip").textContent = editing ? "Remove cover" : "Skip cover";
 	get("filename").textContent = name;
 	get("problem").textContent = "";
 	file.value = "";

@@ -70,13 +70,19 @@ function el(tag: string, cls: string, text = "") {
 const observer = new IntersectionObserver((entries) => {
 	for (const entry of entries) {
 		const node = entry.target as HTMLElement;
+		node.dataset.visible = String(entry.isIntersecting);
 		if (!entry.isIntersecting) {
 			node.textContent = "?";
 			continue;
 		}
 		invoke<ArrayBuffer>("artwork", { id: Number(node.dataset.id) })
 			.then((data) => {
-				if (!node.isConnected || !node.getClientRects().length) return;
+				if (
+					!node.isConnected ||
+					!node.getClientRects().length ||
+					node.dataset.visible !== "true"
+				)
+					return;
 				const img = new Image();
 				img.alt = "";
 				const url = URL.createObjectURL(
@@ -197,17 +203,59 @@ function rowActions(t: Track, row: HTMLElement) {
 	};
 	row.append(drag, plus, trash);
 }
+let draft: number[] | undefined;
+let previewUrl = "";
+const preview = get("editPreview");
+function releasePreview() {
+	if (previewUrl) URL.revokeObjectURL(previewUrl);
+	previewUrl = "";
+	preview.textContent = "?";
+}
+function displayCover(data: ArrayBuffer) {
+	releasePreview();
+	if (!data.byteLength) return;
+	const image = new Image();
+	image.alt = "Cover preview";
+	previewUrl = URL.createObjectURL(new Blob([data], { type: "image/jpeg" }));
+	image.src = previewUrl;
+	preview.replaceChildren(image);
+}
+function startCover(t: Track) {
+	releasePreview();
+	draft = undefined;
+	if (t.cover)
+		invoke<ArrayBuffer>("artwork", { id: t.id })
+			.then((bytes) => {
+				if (editor.open && editing === t && draft === undefined)
+					displayCover(bytes);
+			})
+			.catch(note);
+}
+editor.onclose = () => {
+	releasePreview();
+	draft = undefined;
+	editing = undefined;
+};
+get("changeCover").onclick = async () => {
+	if (!editing) return;
+	const change = await chooseCover(editing.tags.title, true);
+	if (change === undefined) return;
+	draft = change ?? [];
+	displayCover(new Uint8Array(draft).buffer);
+};
+
 function add(t: Track) {
 	register(t);
 	library.set(t.id, t);
 	get("empty").hidden = true;
 	const row = el("div", "row"),
 		button = el("button", "song"),
-		edit = el("button", "", "Edit");
+		edit = el("button", "editSong", "Edit");
 	row.id = `row${t.id}`;
 	button.onclick = () => select(t);
 	edit.onclick = () => {
 		editing = t;
+		startCover(t);
 		for (const [key, value] of Object.entries(t.tags))
 			(form.elements.namedItem(key) as HTMLInputElement).value = value;
 		get("editError").textContent = "";
@@ -231,7 +279,8 @@ form.onsubmit = async (e) => {
 	const tags = Object.fromEntries(new FormData(form)) as Tags;
 	tags.title = tags.title.trim();
 	try {
-		await invoke("edit", { id: t.id, tags });
+		await invoke("edit", { id: t.id, tags, cover: draft });
+		if (draft !== undefined) t.cover = draft.length > 0;
 		t.tags = tags;
 		render(t);
 		editor.close();
@@ -292,16 +341,20 @@ function update(status: Status) {
 	}
 	if (status.failure) note(status.failure);
 	playing = status.playing;
+	schedulePoll();
 	if (status.pending) {
 		syncPanel(playing, status.pending);
 		play.disabled = !selected && !status.pending.length;
 		pendingCount = status.pending.length;
 	}
-	play.textContent = playing ? "Ⅱ" : "▶";
+	if (play.textContent !== (playing ? "Ⅱ" : "▶"))
+		play.textContent = playing ? "Ⅱ" : "▶";
 	play.setAttribute("aria-label", playing ? "Pause" : "Play");
 	if (!seeking) {
 		seek.value = String(status.position);
-		get("elapsed").textContent = time(status.position);
+		const elapsed = time(status.position);
+		if (get("elapsed").textContent !== elapsed)
+			get("elapsed").textContent = elapsed;
 	}
 }
 let pendingCount = 0;
@@ -358,13 +411,19 @@ seek.onchange = async () => {
 seek.onpointercancel = () => {
 	seeking = false;
 };
-let polling = false;
-setInterval(async () => {
-	if (!playing || busy || polling || seeking) return;
-	polling = true;
-	await transport("status");
-	polling = false;
-}, 300);
+let pollTimer: number | undefined;
+function schedulePoll() {
+	clearTimeout(pollTimer);
+	if (!playing || document.hidden) return;
+	pollTimer = window.setTimeout(
+		async () => {
+			if (!busy && !seeking) await transport("status");
+			schedulePoll();
+		},
+		document.hasFocus() ? 320 : 1000,
+	);
+}
+document.addEventListener("visibilitychange", schedulePoll);
 const volume = input("volume"),
 	boost = input("boost"),
 	pan = input("pan");
@@ -468,7 +527,10 @@ async function checkRender() {
 	});
 	const background = getComputedStyle(document.documentElement).backgroundColor;
 	const paint = performance.getEntriesByName("first-contentful-paint")[0];
-	if (!paint || background !== "rgb(9, 8, 17)")
+	if (
+		!paint ||
+		!getComputedStyle(document.documentElement).getPropertyValue("--surface")
+	)
 		throw Error("No styled first paint");
 	const checks = (await invoke<boolean>("smoke_mode"))
 		? await (await import("./smoke.js")).inspectControls(count)

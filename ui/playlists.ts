@@ -45,16 +45,21 @@ function closeMenu() {
 }
 function show(list?: Playlist) {
 	current = list;
+	const parent = get("list");
+	let next = parent.querySelector(".row");
 	for (const id of visibleIds()) {
 		const row = get(`row${id}`);
-		if (row) get("list").append(row);
+		if (!row) continue;
+		if (row !== next) parent.insertBefore(row, next);
+		next = row.nextElementSibling;
 	}
 	closeMenu();
 	const ids = list ? new Set(list.tracks) : null;
 	let count = 0;
 	for (const id of tracks.keys()) {
 		const visible = !ids || ids.has(id);
-		get(`row${id}`).hidden = !visible;
+		const row = get(`row${id}`);
+		if (row.hidden === visible) row.hidden = !visible;
 		if (visible) count++;
 	}
 	const empty = document.getElementById("empty");

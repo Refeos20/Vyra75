@@ -10,21 +10,26 @@ button[hidden],
 }
 :root {
 	--hue: 266;
+	--base: hsl(var(--hue) 18% 5%);
+	--space: hsl(var(--hue) 26% 4%);
+	--ink: hsl(var(--hue) 30% 97%);
+	--surface: hsl(var(--hue) 22% 12%);
+	--raised: hsl(var(--hue) 26% 17%);
 	--accent: hsl(var(--hue) 96% 78%);
 	--tint: hsl(var(--hue) 88% 73% / 0.12);
 	--edge: hsl(var(--hue) 65% 80% / 0.18);
-	--muted: #b4afc8;
+	--muted: hsl(var(--hue) 14% 73%);
 	--line: #ffffff13;
 	--pad: clamp(22px, 3.8vw, 66px);
 	color-scheme: dark;
 	accent-color: var(--accent);
 	scrollbar-width: thin;
-	scrollbar-color: #666078 #181523;
+	scrollbar-color: hsl(var(--hue) 12% 46%) var(--surface);
 	font:
 		14px "Segoe UI",
 		sans-serif;
-	background: #090811;
-	color: #f8f6ff;
+	background: var(--base);
+	color: var(--ink);
 }
 body {
 	height: 100vh;
@@ -40,9 +45,17 @@ body {
 	z-index: -1;
 	overflow: hidden;
 	background:
-		radial-gradient(ellipse at 79% 49%, #3f215f82, transparent 45%),
-		radial-gradient(ellipse at 55% 108%, #22153d, transparent 55%), #060611;
-	filter: hue-rotate(calc((var(--hue) - 266) * 1deg));
+		radial-gradient(
+			ellipse at 79% 49%,
+			hsl(var(--hue) 46% 25% / 0.52),
+			transparent 45%
+		),
+		radial-gradient(
+			ellipse at 55% 108%,
+			hsl(var(--hue) 42% 15%),
+			transparent 55%
+		),
+		var(--space);
 }
 #disc {
 	position: absolute;
@@ -51,14 +64,19 @@ body {
 	width: clamp(580px, 72vw, 120vh);
 	aspect-ratio: 1;
 	transform: translate(-50%, -50%) rotate(-31deg) scaleY(0.55);
-	mix-blend-mode: screen;
 }
-#disc::before {
-	content: "";
+#spiral {
 	position: absolute;
 	inset: 0;
-	background: url("galaxy.png") center / contain no-repeat;
-	animation: orbit 235s linear infinite;
+	mask: url("galaxy.png") center / contain no-repeat;
+	background: radial-gradient(
+		circle,
+		#fff 0%,
+		hsl(var(--hue) 100% 91%) 8%,
+		hsl(var(--hue) 95% 73%) 32%,
+		hsl(var(--hue) 95% 61%) 68%
+	);
+	will-change: transform;
 }
 .star,
 .dust {
@@ -72,9 +90,8 @@ body {
 }
 .star {
 	box-shadow:
-		0 0 5px 1px #ccb2ffbd,
-		0 0 12px 3px #8f67ff66;
-	animation: shine ease-in-out infinite;
+		0 0 5px 1px hsl(var(--hue) 94% 85% / 0.68),
+		0 0 12px 3px hsl(var(--hue) 90% 70% / 0.34);
 }
 .star:nth-child(6n)::after,
 .star:nth-child(6n)::before {
@@ -86,33 +103,6 @@ body {
 }
 .star:nth-child(6n)::after {
 	transform: rotate(90deg) scaleX(0.45);
-}
-@keyframes orbit {
-	to {
-		transform: rotate(360deg);
-	}
-}
-@keyframes shine {
-	0%,
-	100%,
-	15% {
-		opacity: 0;
-	}
-	50% {
-		opacity: 0.94;
-	}
-	80% {
-		opacity: 0.19;
-	}
-}
-@media (prefers-reduced-motion: reduce) {
-	#disc::before,
-	.star {
-		animation: none;
-	}
-	.star {
-		opacity: 0.48;
-	}
 }
 button,
 input {
@@ -153,7 +143,7 @@ svg {
 	flex: none;
 }
 .primary {
-	color: #130e21;
+	color: var(--base);
 	background: linear-gradient(115deg, hsl(var(--hue) 100% 85%), var(--accent));
 	box-shadow: 0 4px 24px var(--tint);
 }
@@ -179,7 +169,7 @@ header {
 	height: 78px;
 	flex: none;
 	padding: 0 var(--pad);
-	background: #0d0b18cb;
+	background: hsl(var(--hue) 23% 7% / 0.88);
 	border-bottom: 1px solid var(--line);
 	position: relative;
 	z-index: 3;
@@ -198,7 +188,7 @@ strong span,
 }
 #theme {
 	border-color: var(--edge);
-	background: #171423;
+	background: var(--surface);
 }
 i {
 	display: inline-block;
@@ -217,7 +207,7 @@ i {
 #spectrum,
 #choices {
 	position: absolute;
-	background: #191627;
+	background: var(--surface);
 	border: 1px solid var(--edge);
 	box-shadow: 0 16px 48px #0009;
 	border-radius: 14px;
@@ -288,7 +278,7 @@ footer {
 	background: linear-gradient(
 		125deg,
 		hsl(var(--hue) 35% 15% / 0.84),
-		#100f1bd8 78%
+		hsl(var(--hue) 18% 8% / 0.88) 78%
 	);
 	box-shadow:
 		0 14px 44px #0003,
@@ -525,8 +515,8 @@ output {
 	font-size: 16px;
 }
 dialog {
-	background: #181525;
-	color: #fbfaff;
+	background: var(--surface);
+	color: var(--ink);
 	padding: 22px;
 	border: 1px solid var(--edge);
 	border-radius: 20px;
@@ -536,13 +526,13 @@ dialog {
 	text-align: center;
 }
 dialog::backdrop {
-	background: #04030bb8;
+	background: hsl(var(--hue) 10% 3% / 0.75);
 }
 dialog :where(label) {
 	margin: 14px 0;
 	justify-content: space-between;
 }
-canvas {
+#preview {
 	display: block;
 	width: min(254px, 36vh);
 	margin: auto;
@@ -550,7 +540,7 @@ canvas {
 	border-radius: 12px;
 	cursor: grab;
 }
-canvas:active {
+#preview:active {
 	cursor: grabbing;
 }
 .hint {
@@ -572,7 +562,7 @@ canvas:active {
 form input:where(:not([type="checkbox"])) {
 	width: 74%;
 	padding: 10px;
-	background: #0e0c19;
+	background: var(--base);
 	border: 1px solid var(--edge);
 	border-radius: 9px;
 }
@@ -710,7 +700,7 @@ body.drag #crop canvas {
 	min-width: 16px;
 	line-height: 15px;
 	font-size: 11px;
-	color: #0c0914;
+	color: var(--base);
 	background: var(--accent);
 }
 #loopTip {
@@ -725,7 +715,7 @@ body.drag #crop canvas {
 		opacity 0.15s,
 		transform 0.15s;
 	border: 1px solid var(--edge);
-	background: #201b30;
+	background: var(--raised);
 	box-shadow: 0 3px 14px #0006;
 	color: #fff;
 	padding: 7px 10px;
@@ -754,7 +744,7 @@ body.drag #crop canvas {
 #options,
 #tabs button {
 	border-color: var(--edge);
-	background: #161325ee;
+	background: hsl(var(--hue) 24% 11% / 0.94);
 }
 #options svg,
 #tabs svg,
@@ -773,7 +763,7 @@ body.drag #crop canvas {
 	right: 0;
 	width: 222px;
 	border: 1px solid var(--edge);
-	background: #191627;
+	background: var(--surface);
 	border-radius: 14px;
 	box-shadow: 0 12px 38px #0009;
 	padding: 9px;
@@ -803,15 +793,9 @@ body.drag #crop canvas {
 	width: 16px;
 	height: 16px;
 }
-.no-motion .star,
-.no-motion #disc::before,
-.no-twinkle .star,
-.no-rotate #disc::before {
-	animation: none;
-}
-.no-motion .star,
-.no-twinkle .star {
-	opacity: 0.55;
+.no-rotate #spiral,
+.no-motion #spiral {
+	will-change: auto;
 }
 .no-motion :is(button),
 .no-motion #spectrum,
@@ -822,7 +806,7 @@ body.drag #crop canvas {
 	display: none;
 }
 .no-glass :is(header, main, footer, #toolPanel) {
-	background: #141121;
+	background: var(--surface);
 }
 #deck {
 	width: clamp(500px, 54vw, 730px);
@@ -852,7 +836,7 @@ body.drag #crop canvas {
 #tabs button:where([aria-pressed="true"]) {
 	color: var(--accent);
 	border-color: var(--accent);
-	background: #211b33;
+	background: var(--raised);
 }
 #tabs button:where(:hover) {
 	color: white;
@@ -864,7 +848,11 @@ body.drag #crop canvas {
 }
 #toolPanel {
 	border-radius: 18px;
-	background: linear-gradient(125deg, #181425ed, #110e1cd4);
+	background: linear-gradient(
+		125deg,
+		hsl(var(--hue) 32% 14% / 0.92),
+		hsl(var(--hue) 20% 8% / 0.88)
+	);
 	border: 1px solid var(--edge);
 	padding: 17px 19px;
 	box-shadow: 0 12px 36px #0002;
@@ -886,25 +874,10 @@ body.drag #crop canvas {
 	font-size: 12px;
 }
 #wave {
-	display: flex;
-	gap: clamp(1px, 0.27vw, 5px);
-	height: clamp(54px, 10vh, 100px);
-	margin-top: 8px;
-}
-#wave span {
-	position: relative;
-	flex: 1;
-}
-#wave span::before {
-	content: "";
-	position: absolute;
-	inset: calc(50% - 1.5px - var(--l, 0%)) 0 calc(50% - 1.5px - var(--r, 0%));
-	border-radius: 8px;
-	background: linear-gradient(
-		var(--accent),
-		hsl(calc(var(--hue) + 35) 90% 78%)
-	);
-	transition: inset 0.08s linear;
+	display: block;
+	width: 100%;
+	height: clamp(50px, 9vh, 86px);
+	margin: 7px 0;
 }
 #settings label {
 	padding: 9px 0;
@@ -914,7 +887,7 @@ body.drag #crop canvas {
 #settings select {
 	border: 1px solid var(--edge);
 	color: inherit;
-	background: #211e33;
+	background: var(--raised);
 	padding: 6px;
 	border-radius: 8px;
 	font: inherit;
@@ -1103,8 +1076,92 @@ body.drag #crop canvas {
 		right: -107px;
 	}
 }
+#waveMode {
+	color: inherit;
+	background: var(--raised);
+	border: 1px solid var(--edge);
+	border-radius: 8px;
+	font: inherit;
+	font-weight: 500;
+	font-size: 12px;
+	padding: 4px 6px;
+}
+#visual .toolHeading {
+	justify-content: flex-start;
+	gap: 8px;
+}
+#live {
+	margin-left: auto;
+}
+.power,
+.coverTools {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+.power {
+	font-size: 12px;
+	color: var(--muted);
+}
+#visual .power input {
+	min-width: 40px;
+}
+.coverTools {
+	justify-content: center;
+	margin: 15px 0;
+}
+#editPreview {
+	width: 62px;
+	height: 62px;
+}
+.row {
+	touch-action: pan-x;
+	user-select: none;
+	cursor: grab;
+}
+.row .song {
+	cursor: grab;
+}
+.row img {
+	-webkit-user-drag: none;
+}
+#list.sorting {
+	overflow-anchor: none;
+	cursor: grabbing;
+}
+.sorting .row:not(.moving) {
+	transition: transform 0.16s ease-out;
+}
+.sorting .row.moving {
+	position: relative;
+	z-index: 2;
+	cursor: grabbing;
+	background: var(--raised);
+	box-shadow:
+		0 6px 20px #0006,
+		inset 0 0 0 1px var(--accent);
+	will-change: transform;
+}
+.sorting .row.moving .song {
+	cursor: grabbing;
+}
+.no-motion .sorting .row:not(.moving) {
+	transition: none;
+}
 @media (prefers-reduced-motion: reduce) {
-	#wave span::before {
+	.sorting .row:not(.moving) {
 		transition: none;
+	}
+}
+@media (max-width: 830px) {
+	#visual #wave {
+		height: 40px;
+		margin-block: 3px;
+	}
+	#visual .toolHeading {
+		font-size: 12px;
+	}
+	#waveMode {
+		padding: 2px;
 	}
 }

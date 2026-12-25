@@ -35,7 +35,7 @@ The integrated development build passed TypeScript, Biome, rustfmt, Clippy, two 
 
 ## Window startup check
 
-After building, run this from the repository root in PowerShell to check the actual WebView2 page. The debug-only smoke test exits after the library loads, drag-and-drop registers, WebView2 reports a styled first paint, and the five main controls pass hit testing. An ordinary launch stays open.
+After building, run this from the repository root in PowerShell to check the actual WebView2 page. The debug-only smoke test exits after the library loads, drag-and-drop registers, WebView2 reports a styled first paint, and the main controls pass hit testing. An ordinary launch stays open.
 
 ```powershell
 $p = Start-Process .\src-tauri\target\debug\vyra75.exe -ArgumentList '--smoke-test' -RedirectStandardError "$PWD\paint.log" -PassThru
@@ -48,7 +48,7 @@ Get-Content paint.log
 
 Use **All songs** to open the playlist switcher. It always includes every import. **New playlist** opens the color, name and track editor. Select a custom playlist and use the pencil button to update it. Changing membership or deleting a playlist leaves the library and audio intact. Imports into a custom playlist also appear in All songs.
 
-During import, drop one JPEG, PNG or WebP into the cover editor, then zoom and drag to adjust the crop. You can still use the image picker or skip the cover.
+During import, drop one JPEG, PNG or WebP into the cover editor, then zoom and drag to adjust the crop. You can still use the image picker or skip the cover. For existing songs, open **Edit → Change cover**, then use the same crop tool or **Remove cover**. Choose **Save changes** in the details window to commit the edit.
 
 Open **Theme** in the top bar and drag the spectrum to change the accent and galaxy hue. The reset arrow restores purple. The hue is saved locally in WebView2. Playlist colors are stored independently in SQLite.
 
@@ -64,8 +64,8 @@ The build generates the spiral texture locally using Node.js (tested with Node 2
 
 Use **+** on a song to put it in the session queue. Queued songs play in insertion order, then playback resumes from the playlist position you left. Use **Play next now** to skip to the first queued song. Song repeat takes priority until it finishes or you skip. The queue resets on exit.
 
-Drag the dotted handle on the left of a song, or focus it and press ↑ or ↓. All songs and each custom playlist save their own order. A trash button opens a confirmation before removing the managed audio, cover, metadata and playlist entries. To keep the song in the library, uncheck it in the playlist editor instead.
+Drag the title, cover, empty space or dotted handle on a song. The row follows the pointer while nearby rows slide aside. A short click still selects the track. For keyboard ordering, focus the handle and press ↑ or ↓. All songs and each custom playlist save their own order. A trash button opens a confirmation before removing the managed audio, cover, metadata and playlist entries. To keep the song in the library, uncheck it in the playlist editor instead.
 
-The right panel opens on the stereo visualizer. The two sides of the graph show recent left and right channel peaks. **Playback** lets you move down (default), move up, or stop after each song. Optional crossfade overlaps tracks for up to three seconds, shortened for short tracks and skipped when duration is unknown.
+The right panel opens on the stereo visualizer. Choose **Center** for left and right peaks around the middle, or **Ground** for bars rising from the bottom. **Power** controls visual response from 10% to 250% without changing audio volume. Both settings persist locally. **Playback** lets you move down (default), move up, or stop after each song. Optional crossfade overlaps tracks for up to one second, shortened for short tracks and skipped when duration is unknown.
 
-**Effects** in the top bar saves individual display preferences locally. Turning off Animations stops galaxy rotation, twinkling and level-history animation. Turning off Galaxy background hides the entire star field. The visualizer stops sampling whenever hidden.
+**Effects** in the top bar saves individual display preferences locally. Turning off Animations stops galaxy rotation, twinkling and level-history animation. Turning off Galaxy background hides the entire star field. The visualizer stops sampling whenever hidden. The background runs at a capped rate, slows down when unfocused and stops when the document is hidden. Playback and queue transitions stay on the native worker.

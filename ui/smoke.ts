@@ -21,9 +21,32 @@ export async function inspectControls(expected: number) {
 		"Repeat alignment",
 	);
 	requireState(
-		visible("visual") && find("wave").childElementCount === 42,
+		visible("visual") &&
+			visible("wave") &&
+			visible("waveMode") &&
+			visible("strength"),
 		"Visualizer",
 	);
+	const mode = find("waveMode") as HTMLSelectElement;
+	const wave = find("wave") as HTMLCanvasElement;
+	const ctx = wave.getContext("2d") as CanvasRenderingContext2D;
+	const original = mode.value;
+	const pixel = (y: number) => ctx.getImageData(8, y, 1, 1).data[3];
+	mode.value = "ground";
+	mode.dispatchEvent(new Event("input"));
+	requireState(pixel(148) > 0 && pixel(75) === 0, "Ground mode");
+	mode.value = "center";
+	mode.dispatchEvent(new Event("input"));
+	requireState(pixel(75) > 0 && pixel(148) === 0, "Center mode");
+	mode.value = original;
+	mode.dispatchEvent(new Event("input"));
+	const power = find("strength") as HTMLInputElement;
+	const strength = power.value;
+	power.value = "155";
+	power.dispatchEvent(new Event("input"));
+	requireState(find("strengthText").textContent === "155%", "Visualizer power");
+	power.value = strength;
+	power.dispatchEvent(new Event("input"));
 	find("options").click();
 	requireState(
 		visible("effects") &&
@@ -45,6 +68,15 @@ export async function inspectControls(expected: number) {
 		row.querySelector<HTMLButtonElement>(".trash")?.click();
 		requireState(visible("deleteDialog"), "Delete confirmation");
 		find("keep").click();
+		row.querySelector<HTMLButtonElement>(".editSong")?.click();
+		requireState(visible("changeCover"), "Cover editor missing");
+		find("changeCover").click();
+		requireState(
+			visible("preview") && find("skip").textContent === "Remove cover",
+			"Cover crop missing",
+		);
+		find("cancel").click();
+		find("close").click();
 		row.querySelector<HTMLButtonElement>(".addQueue")?.click();
 		for (let n = 0; n < 100 && find("queueSize").textContent !== "1"; n++)
 			await new Promise((r) => setTimeout(r, 20));
@@ -57,9 +89,8 @@ export async function inspectControls(expected: number) {
 	find("visualTab").click();
 	const sky = find("galaxy");
 	requireState(
-		getComputedStyle(find("disc"), "::before").backgroundImage.includes(
-			"galaxy.png",
-		) && sky.querySelectorAll(".star").length > 20,
+		getComputedStyle(find("spiral")).maskImage.includes("galaxy.png") &&
+			sky.querySelectorAll(".star").length > 20,
 		"Missing galaxy",
 	);
 	const moving =
@@ -67,11 +98,10 @@ export async function inspectControls(expected: number) {
 			".no-motion,.no-showSky,.no-rotate,.no-twinkle",
 		) && !matchMedia("(prefers-reduced-motion: reduce)").matches;
 	if (moving) {
-		const animations = sky.getAnimations({ subtree: true });
-		const initial = Number(animations[0]?.currentTime);
-		await new Promise((resolve) => setTimeout(resolve, 150));
+		const before = find("spiral").style.transform;
+		await new Promise((resolve) => setTimeout(resolve, 650));
 		requireState(
-			animations.length > 2 && Number(animations[0].currentTime) > initial,
+			before !== find("spiral").style.transform,
 			"Galaxy motion stalled",
 		);
 	}
@@ -102,12 +132,22 @@ export async function inspectControls(expected: number) {
 	find("theme").click();
 	const slider = find("hue") as HTMLInputElement;
 	const previous = slider.value;
+	const surfaces = () =>
+		["panel", "toolPanel", "settingsTab", "editor", "effects"].map(
+			(id) => getComputedStyle(find(id)).background,
+		);
+	const prior = surfaces();
 	slider.value = previous === "80" ? "160" : "80";
 	slider.dispatchEvent(new Event("input"));
 	requireState(
 		!find("spectrum").inert &&
 			document.documentElement.style.getPropertyValue("--hue") === slider.value,
 		"Hue change failed",
+	);
+	await new Promise((resolve) => setTimeout(resolve, 240));
+	requireState(
+		surfaces().every((value, i) => value !== prior[i]),
+		"Fixed theme color",
 	);
 	slider.value = previous;
 	slider.dispatchEvent(new Event("input"));
@@ -132,6 +172,8 @@ export async function inspectControls(expected: number) {
 	return {
 		moving,
 		repeat: true,
+		cover: expected > 0,
+		visual: true,
 		art: art.naturalWidth,
 		hue: true,
 		playlist: true,

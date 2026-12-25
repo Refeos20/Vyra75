@@ -29,7 +29,7 @@ function clouds(x, y) {
 	return density;
 }
 const size = 1152;
-const stride = 1 + 3 * size;
+const stride = 1 + 2 * size;
 const raw = Buffer.alloc(size * stride);
 const square = (v) => v * v;
 for (let j = 0; j < size; j++)
@@ -57,16 +57,12 @@ for (let j = 0; j < size; j++)
 		const star =
 			random() < 0.046 * falloff * (0.45 + density) ? random() ** 3 * 235 : 0;
 		const cluster = Math.max(0, lanes - 0.18) * fog;
-		const index = j * stride + i * 3 + 1;
-		raw[index] = Math.min(
-			255,
-			core * 1.3 + glow * 1.7 + fog * 135 + cluster * 100 + star,
-		);
+		const index = j * stride + i * 2 + 1;
+		raw[index] = 255;
 		raw[index + 1] = Math.min(
 			255,
-			core * 1.05 + glow + fog * 89 + cluster * 35 + star,
+			core * 1.12 + glow * 2.15 + fog * 166 + cluster * 60 + star,
 		);
-		raw[index + 2] = Math.min(255, core + glow * 2.6 + fog * 201 + star);
 	}
 function word(n) {
 	const data = Buffer.alloc(4);
@@ -83,7 +79,7 @@ writeFileSync(
 		Buffer.from("89504e470d0a1a0a", "hex"),
 		chunk(
 			"IHDR",
-			Buffer.concat([word(size), word(size), Buffer.from([8, 2, 0, 0, 0])]),
+			Buffer.concat([word(size), word(size), Buffer.from([8, 4, 0, 0, 0])]),
 		),
 		chunk("IDAT", deflateSync(raw)),
 		chunk("IEND", Buffer.alloc(0)),

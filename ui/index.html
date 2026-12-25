@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Vyra75</title><link rel="stylesheet" href="style.css"></head>
 <body>
-<div id="galaxy" aria-hidden="true"><div id="disc"></div></div>
+<div id="galaxy" aria-hidden="true"><div id="disc"><div id="spiral"></div></div></div>
 <header><strong>Vyra<span>75</span></strong>
 <div id="fx"><button id="options" type="button" aria-expanded="false" aria-controls="effects"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m10 3 2 7 7 2-7 2-2 7-2-7-6-2 6-2zM19 2v5m-2.5-2.5h5"/></svg>Effects</button>
 <div id="effects" hidden>
@@ -37,9 +37,11 @@
 <button type="button" data-panel="queue" id="queueTab" title="Queue" aria-label="Queue" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h17M3 11h10M3 17h8m5-4 5 4-5 4z"/></svg><span>Queue</span><small id="queueSize">0</small></button>
 </nav>
 <div id="toolPanel">
-<section id="visual"><div class="toolHeading">Stereo levels <small id="live">Idle</small></div><div id="wave" role="img" aria-label="Stereo level history"></div></section>
+<section id="visual"><div class="toolHeading"><label for="waveMode">Visualizer</label><select id="waveMode" aria-label="Visualizer mode"><option value="center">Center</option><option value="ground">Ground</option></select><small id="live">Idle</small></div>
+<canvas id="wave" role="img" aria-label="Stereo level history" width="720" height="150"></canvas>
+<label class="power" for="strength">Power<input type="range" min="10" max="250" step="5" id="strength" value="100"><output id="strengthText">100%</output></label></section>
 <section hidden id="settings"><h2>Playback</h2><label>Playlist direction<select id="direction"><option value="down">Down ↓</option><option value="up">Up ↑</option><option value="stop">Stop after song</option></select></label>
-<label>Crossfade <input type="checkbox" id="fade"></label><p>Overlap the end of one song with the next by up to 3 seconds.</p></section>
+<label>Crossfade <input type="checkbox" id="fade"></label><p>Overlap the end of one song with the next by up to 1 second.</p></section>
 <section hidden id="queue"><div class="toolHeading">Up next<button type="button" id="clearQueue">Clear</button></div><div id="pending"></div><button type="button" id="nextQueued" class="primary">Play next now</button></section>
 </div></aside>
 <dialog id="deleteDialog"><h2>Delete song?</h2><p id="deleteName"></p><p>This removes the player’s copy, cover and playlist entries. Your original file stays untouched.</p><div role="alert" id="deleteError"></div><div class="actions"><button type="button" id="keep">Cancel</button><button type="button" id="confirmDelete">Delete from library</button></div></dialog><dialog id="playlistEditor"><form id="playlistForm">
@@ -56,6 +58,7 @@
 <p id="problem" role="alert"></p>
 <div class="actions"><button type="button" id="cancel">Cancel</button><button type="button" id="skip">Skip cover</button><button type="button" id="use" class="primary" disabled>Use cover</button></div></dialog>
 <dialog id="editor"><form id="tags"><h2>Edit details</h2>
+<div class="coverTools"><div class="cover" id="editPreview">?</div><button id="changeCover" type="button">Change cover</button></div>
 <label>Title<input name="title" required maxlength="250"></label>
 <label>Artist<input name="artist" maxlength="250"></label>
 <label>Year<input name="year" inputmode="numeric" pattern="[0-9]{1,4}"></label>

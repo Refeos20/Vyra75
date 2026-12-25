@@ -49,27 +49,66 @@ for (const button of tabs)
 let playing = false;
 let timer: number | undefined;
 let sampling = false;
-const bars = Array.from({ length: 42 }, () => {
-	const el = document.createElement("span");
-	get("wave").append(el);
-	return el;
-});
-const history = bars.map(() => [0, 0]);
+const wave = get<HTMLCanvasElement>("wave");
+const ctx = wave.getContext("2d") as CanvasRenderingContext2D;
+const mode = get<HTMLSelectElement>("waveMode");
+const strength = input("strength");
+const readings = new Float32Array(84);
+let head = 0;
+mode.value =
+	localStorage.getItem("waveMode") === "ground" ? "ground" : "center";
+strength.value = localStorage.getItem("strength") ?? "100";
+let color = "";
 function draw() {
-	for (const [i, bar] of bars.entries()) {
-		const [l, r] = history[i];
-		bar.style.setProperty("--l", `${Math.sqrt(l) * 47}%`);
-		bar.style.setProperty("--r", `${Math.sqrt(r) * 47}%`);
+	const { width: w, height: h } = wave;
+	const step = w / 42,
+		margin = step * 0.14;
+	const power = strength.valueAsNumber / 100;
+	const ground = mode.value === "ground";
+	ctx.clearRect(0, 0, w, h);
+	ctx.fillStyle = color;
+	ctx.beginPath();
+	for (let i = 0; i < 42; i++) {
+		const j = (head + i * 2) % 84;
+		const l = Math.min(1, Math.sqrt(readings[j]) * power);
+		const r = Math.min(1, Math.sqrt(readings[j + 1]) * power);
+		const top = ground
+			? (h - 5) * (1 - Math.max(l, r))
+			: ((h - 5) * (1 - l)) / 2;
+		const bottom = ground ? h : (h + 5) / 2 + (r * (h - 5)) / 2;
+		ctx.roundRect(step * i + margin, top, step - 2 * margin, bottom - top, 5);
 	}
+	ctx.fill();
 }
+function styleWave() {
+	color = getComputedStyle(get("live")).color;
+	draw();
+}
+function adjust() {
+	get("strengthText").textContent = `${strength.value}%`;
+	draw();
+}
+strength.oninput = adjust;
+strength.onchange = () => localStorage.setItem("strength", strength.value);
+mode.oninput = draw;
+mode.onchange = () => {
+	localStorage.setItem("waveMode", mode.value);
+	draw();
+};
+new MutationObserver(styleWave).observe(root, {
+	attributes: true,
+	attributeFilter: ["style"],
+});
+styleWave();
+adjust();
 async function sample() {
 	if (sampling) return;
 	sampling = true;
 	try {
 		const data = await invoke<number[]>("meter", { enabled: true });
 		if (timer !== undefined) {
-			history.shift();
-			history.push(data);
+			readings.set(data, head);
+			head = (head + 2) % readings.length;
 			draw();
 		}
 	} catch {
@@ -81,18 +120,27 @@ async function sample() {
 function refreshMeter() {
 	const on = active("levels") && active("motion") && !reduce.matches;
 	const run = on && playing && panel === "visual" && !document.hidden;
-	get("live").textContent = !on ? "Off" : playing ? "Live" : "Idle";
-	if (run && timer === undefined) {
-		timer = window.setInterval(sample, 65);
-	}
+	const state = !on ? "Off" : playing ? "Live" : "Idle";
+	if (get("live").textContent !== state) get("live").textContent = state;
+	if (run && timer === undefined)
+		timer = window.setInterval(sample, document.hasFocus() ? 80 : 250);
 	if (!run && timer !== undefined) {
 		clearInterval(timer);
 		timer = undefined;
 		invoke("meter", { enabled: false }).catch(console.error);
-		history.fill([0, 0]);
+		readings.fill(0);
 		draw();
 	}
 }
+function refocus() {
+	if (timer !== undefined) {
+		clearInterval(timer);
+		timer = undefined;
+		refreshMeter();
+	}
+}
+window.addEventListener("focus", refocus);
+window.addEventListener("blur", refocus);
 document.addEventListener("visibilitychange", refreshMeter);
 reduce.onchange = applyEffects;
 applyEffects();
