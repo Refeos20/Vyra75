@@ -38,6 +38,7 @@ impl Library {
         )",
         )?;
         crate::playlists::setup(&library.db()?)?;
+        crate::stats::setup(&library.db()?)?;
         Ok(library)
     }
 

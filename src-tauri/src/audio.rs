@@ -198,6 +198,8 @@ impl Player {
 struct Session {
     rate: Arc<Rate>,
     clock: Clock,
+    listen: Option<crate::stats::Listen>,
+    tail: Option<crate::stats::Listen>,
     crossfade: bool,
     fading: Option<(Sink, f32)>,
     duration: f32,
@@ -218,6 +220,7 @@ fn fade_levels(elapsed: f32, length: f32) -> (f32, f32) {
 }
 impl Session {
     fn finish_fade(&mut self) {
+        self.tail = None;
         if let Some((old, _)) = self.fading.take() {
             old.stop();
         }
@@ -243,6 +246,13 @@ impl Session {
         Duration::from_secs_f32(((self.duration - position) / speed - lead).clamp(0.015, 0.75))
     }
     fn tick(&mut self, levels: &Arc<Levels>) -> Result<()> {
+        if let Some(lib) = &self.library {
+            for listen in [&mut self.listen, &mut self.tail].into_iter().flatten() {
+                if let Err(e) = listen.update(lib) {
+                    self.failure = Some(e.to_string())
+                }
+            }
+        }
         if !self.running {
             return Ok(());
         }
@@ -272,6 +282,7 @@ impl Session {
             self.running = false;
             if let Some(id) = self.queue.advance(false) {
                 if overlap {
+                    self.tail = self.listen.take();
                     self.fading = self.sink.take().map(|old| (old, remaining));
                 }
                 self.load(id, levels, true)?;
@@ -291,7 +302,7 @@ impl Session {
                 direction,
                 crossfade,
             } => {
-                self.queue.direction = direction;
+                self.queue.direction(direction);
                 self.crossfade = crossfade;
                 if !crossfade {
                     self.finish_fade()
@@ -346,6 +357,15 @@ impl Session {
         }
         let source = Frames::new(source, self.rate.clone());
         self.clock = source.clock.clone();
+        self.listen = Some(crate::stats::Listen::new(
+            id,
+            self.clock.clone(),
+            source
+                .input
+                .total_duration()
+                .unwrap_or_default()
+                .as_secs_f64(),
+        ));
         sink.append(Stereo {
             envelope: Envelope::default(),
             source,
@@ -390,6 +410,9 @@ impl Session {
                 let sink = self.sink.as_ref().ok_or("No track")?;
                 if let Action::Seek(seconds) = action {
                     sink.try_seek(Duration::try_from_secs_f64(seconds)?)?;
+                    if let Some(l) = &mut self.listen {
+                        l.seek(seconds)
+                    }
                 } else if sink.is_paused() {
                     if let Some((old, _)) = &self.fading {
                         old.play();

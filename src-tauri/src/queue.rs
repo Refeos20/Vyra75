@@ -18,6 +18,7 @@ pub enum Direction {
     #[default]
     Down,
     Up,
+    Shuffle,
     Stop,
 }
 
@@ -56,6 +57,7 @@ pub struct Queue {
     tracks: Vec<i64>,
     anchor: Option<i64>,
     wrapped: bool,
+    bag: Vec<i64>,
 }
 impl Queue {
     pub fn select(&mut self, id: i64, tracks: Vec<i64>) {
@@ -67,13 +69,40 @@ impl Queue {
             vec![id]
         };
         self.wrapped = false;
+        self.shuffle();
     }
+    pub fn direction(&mut self, dir: Direction) {
+        if dir != self.direction {
+            self.direction = dir;
+            self.wrapped = false;
+            self.shuffle();
+        }
+    }
+    fn shuffle(&mut self) {
+        self.bag.clear();
+        if self.direction != Direction::Shuffle {
+            return;
+        }
+        use std::hash::BuildHasher;
+        let rng = std::collections::hash_map::RandomState::new();
+        self.bag.extend(
+            self.tracks
+                .iter()
+                .copied()
+                .filter(|id| Some(*id) != self.anchor),
+        );
+        for i in (1..self.bag.len()).rev() {
+            self.bag.swap(i, rng.hash_one(i) as usize % (i + 1));
+        }
+    }
+
     pub fn reorder(&mut self, tracks: Vec<i64>) {
         if self.anchor.is_some_and(|id| tracks.contains(&id)) {
             self.tracks = tracks;
         }
     }
     pub fn forget(&mut self, id: i64) {
+        self.bag.retain(|v| *v != id);
         self.pending.retain(|v| *v != id);
         if self.anchor == Some(id) {
             let index = self.tracks.iter().position(|v| *v == id).unwrap_or(0);
@@ -93,6 +122,9 @@ impl Queue {
         self.wrapped = false
     }
     fn neighbor(&self) -> Option<i64> {
+        if self.direction == Direction::Shuffle {
+            return self.bag.last().copied();
+        }
         let index = self
             .anchor
             .and_then(|id| self.tracks.iter().position(|v| *v == id));
@@ -130,7 +162,7 @@ impl Queue {
     }
     pub fn advance(&mut self, skip: bool) -> Option<i64> {
         use Repeat::*;
-        let next = self.next(skip);
+        let mut next = self.next(skip);
         if !skip && matches!(self.mode, SongOnce | SongForever) {
             if self.mode == SongOnce {
                 self.mode = Off
@@ -149,6 +181,15 @@ impl Queue {
             }
             if self.neighbor().is_none() {
                 self.wrapped = true
+            }
+            if self.direction == Direction::Shuffle {
+                if self.bag.is_empty() {
+                    self.shuffle();
+                    if let Some(last) = self.anchor {
+                        self.bag.insert(0, last);
+                    }
+                }
+                next = self.bag.pop();
             }
             self.anchor = next
         }
@@ -178,6 +219,21 @@ mod tests {
         q.pending.push_back(8);
         assert_eq!(q.advance(false), Some(8));
         assert_eq!(q.advance(false), None);
+    }
+    #[test]
+    fn shuffle_without_repeats() {
+        let mut q = Queue::default();
+        q.direction(Direction::Shuffle);
+        q.select(2, vec![1, 2, 3, 4]);
+        let mut ids = vec![2];
+        while let Some(n) = q.advance(false) {
+            ids.push(n)
+        }
+        ids.sort();
+        assert_eq!(ids, [1, 2, 3, 4]);
+        q.set(PlaylistForever);
+        let old = q.current;
+        assert_ne!(q.advance(false), old);
     }
     #[test]
     fn reverse_repeat() {

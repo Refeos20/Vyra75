@@ -6,6 +6,7 @@ mod library;
 mod playlists;
 mod queue;
 mod rate;
+mod stats;
 use audio::{Action, Player, Status};
 use library::{Library, Tags, Track};
 use tauri::{Manager, State};
@@ -181,6 +182,7 @@ fn main() {
             transport,
             rendered,
             smoke_mode,
+            stats::statistics,
             playlists::playlists,
             playlists::save_playlist,
             playlists::delete_playlist,
