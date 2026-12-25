@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 mod audio;
+mod contour;
 mod dsp;
 mod key;
 mod library;
@@ -12,6 +13,7 @@ mod rate;
 mod spectrum;
 mod stats;
 mod tempo;
+mod timegrid;
 use audio::{Action, Player, Status};
 use library::{Library, Tags, Track};
 use tauri::{Manager, State};
@@ -192,6 +194,8 @@ fn main() {
             stats::statistics,
             spectrum::spectrum,
             tempo::analyze_bpm,
+            contour::contour,
+            timegrid::timegrid,
             playlists::playlists,
             playlists::save_playlist,
             playlists::delete_playlist,

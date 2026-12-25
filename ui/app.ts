@@ -2,6 +2,7 @@ import "./theme.js";
 import "./stars.js";
 import { chooseCover, dropCover } from "./crop.js";
 import { grip } from "./drag.js";
+import { progress } from "./lab.js";
 import { time } from "./main.js";
 import { type Command, connect, enqueue, syncPanel } from "./panels.js";
 import {
@@ -337,6 +338,7 @@ function highlight(t: Track) {
 }
 function update(status: Status) {
 	tempoTrack(status.id);
+	progress(status.position);
 	if (status.mode && status.mode !== repeat) showMode(status.mode);
 	if (status.id && status.id !== selected?.id) {
 		const track = library.get(status.id);
@@ -512,6 +514,8 @@ async function checkRender() {
 		"speedTab",
 		"rackTab",
 		"tempoTab",
+		"contourTab",
+		"timegridTab",
 		"openStats",
 		"list",
 		"volume",

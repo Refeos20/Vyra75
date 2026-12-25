@@ -1,3 +1,5 @@
+import { gridTempo } from "./lab.js";
+
 const get = <T extends HTMLElement = HTMLElement>(id: string) =>
 	document.getElementById(id) as T;
 const bpm = get<HTMLInputElement>("bpm");
@@ -25,6 +27,7 @@ const tempos = new Map<number, Tempo>();
 function send() {
 	if (!current) return;
 	const value = bpm.valueAsNumber;
+	if (bpm.validity.valid && Number.isFinite(value)) gridTempo(value, offset);
 	void invoke("control", {
 		command: {
 			kind: "beat",
@@ -102,6 +105,7 @@ export function tempoTrack(id?: number) {
 	busy = false;
 	bpm.value = "";
 	offset = 0;
+	gridTempo(120, 0);
 	refresh.disabled = bpm.disabled = !id;
 	enabled.disabled = true;
 	note.textContent = id
@@ -110,7 +114,8 @@ export function tempoTrack(id?: number) {
 	if (!id) return;
 	const saved = tempos.get(id);
 	if (saved) show(saved);
-	else if (open || enabled.checked) void scan();
+	else if (open || enabled.checked || get<HTMLInputElement>("gridOn").checked)
+		void scan();
 }
 refresh.onclick = () => void scan(true);
 enabled.onchange = send;
@@ -120,6 +125,7 @@ bpm.oninput = () => {
 	busy = false;
 	refresh.disabled = false;
 	const value = bpm.valueAsNumber;
+	if (bpm.validity.valid && Number.isFinite(value)) gridTempo(value, offset);
 	if (!bpm.validity.valid || !Number.isFinite(value)) {
 		note.textContent = "Enter a tempo from 30 to 300 BPM.";
 		send();

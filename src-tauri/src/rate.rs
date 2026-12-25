@@ -87,6 +87,9 @@ impl<S: Source> Frames<S> {
         self.clock.ticks.store(self.ticks, Ordering::Relaxed);
         Ok(())
     }
+    pub fn speed(&self) -> f32 {
+        self.rate.factor()
+    }
     pub fn next_pair(&mut self) -> Option<Pair> {
         let step = self.rate.0.load(Ordering::Relaxed);
         let pair = if step == 10 && self.phase == 0 {

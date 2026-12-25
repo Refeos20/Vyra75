@@ -196,6 +196,34 @@ export async function inspectControls(expected: number) {
 		"New playlist form failed",
 	);
 	find("cancelPlaylist").click();
+	find("contourTab").click();
+	const eqResponse = await window.__TAURI__.core.invoke<number[]>("contour", {
+		bands: Array.from({ length: 7 }, () => [1000, 180, 90, 1]),
+	});
+	requireState(
+		eqResponse.length === 181 && eqResponse.every((v) => v === 0),
+		"Flat EQ",
+	);
+	await window.__TAURI__.core.invoke("timegrid", {
+		steps: Array.from({ length: 16 }, () => [0, 0, 1000, 1000]),
+		settings: [1200, 0, 4, 0],
+	});
+
+	requireState(
+		visible("curve") && find("nodes").childElementCount === 7,
+		"Contour",
+	);
+	find("timegridTab").click();
+	requireState(
+		visible("sequence") && find("steps").childElementCount === 16,
+		"Timegrid",
+	);
+	const tool = find("toolPanel");
+	requireState(
+		tool.getBoundingClientRect().bottom <= innerHeight + 1 &&
+			tool.scrollWidth <= tool.clientWidth + 1,
+		"Timegrid layout",
+	);
 	find("tempoTab").click();
 	requireState(
 		visible("clickVolume") &&
@@ -236,6 +264,8 @@ export async function inspectControls(expected: number) {
 		speed: true,
 		studio: true,
 		tempo: true,
+		contour: true,
+		timegrid: true,
 		contextMenu: false,
 		art: art.naturalWidth,
 		hue: true,

@@ -23,6 +23,8 @@ pub struct Levels(
     pub crate::spectrum::Spectrum,
     pub std::sync::atomic::AtomicBool,
     AtomicU32,
+    pub crate::contour::Controls,
+    pub crate::timegrid::Controls,
 );
 impl Levels {
     pub fn meter(&self, enabled: bool) -> [f32; 2] {
@@ -88,6 +90,8 @@ impl Envelope {
 }
 
 struct Stereo<S> {
+    contour: crate::contour::Contour,
+    timegrid: crate::timegrid::Grid,
     grid: Arc<crate::tempo::Grid>,
     click: crate::tempo::Click,
     rack: crate::dsp::Rack,
@@ -105,7 +109,17 @@ impl<S: Source> Iterator for Stereo<S> {
         if let Some(sample) = self.right.take() {
             return Some(sample);
         }
-        let [left, right] = self.rack.process(&self.levels.3, self.source.next_pair()?);
+        let pair = self.source.next_pair()?;
+        let warped = self.timegrid.process(
+            &self.levels.8,
+            pair,
+            self.source.clock.seconds(),
+            self.source.speed(),
+        );
+        let tone = self
+            .contour
+            .process(&self.levels.7, self.sample_rate(), warped);
+        let [left, right] = self.rack.process(&self.levels.3, tone);
         let hz = self.sample_rate();
         let click = self
             .click
@@ -139,6 +153,8 @@ impl<S: Source> Source for Stereo<S> {
     fn try_seek(&mut self, pos: Duration) -> std::result::Result<(), rodio::source::SeekError> {
         self.source.seek(pos)?;
         self.rack.reset();
+        self.contour = Default::default();
+        self.timegrid.reset();
         self.click = Default::default();
         self.envelope = Envelope::default();
         self.right = None;
@@ -408,6 +424,8 @@ impl Session {
             self.grid_id = Some(id);
         }
         sink.append(Stereo {
+            contour: Default::default(),
+            timegrid: crate::timegrid::Grid::new(source.input.sample_rate()),
             grid: self.grid.clone(),
             click: Default::default(),
             rack: crate::dsp::Rack::new(source.input.sample_rate()),

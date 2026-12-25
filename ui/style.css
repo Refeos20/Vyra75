@@ -1459,3 +1459,112 @@ body.drag #crop canvas {
 	line-height: 1.2;
 	white-space: normal;
 }
+@media (min-width: 831px) {
+	#tools {
+		bottom: 16px;
+		grid-template-rows: auto minmax(0, 1fr);
+		grid-template-columns: minmax(0, 1fr);
+		pointer-events: none;
+	}
+	#tabs,
+	#toolPanel {
+		pointer-events: auto;
+	}
+	#toolPanel {
+		min-height: 0;
+		align-self: start;
+		max-height: 100%;
+		overflow: auto;
+	}
+	#toolPanel:has(#rack:not([hidden])) {
+		max-height: 100%;
+	}
+}
+.lab:not([hidden]) {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 10px;
+	font-size: 13px;
+}
+#toolPanel .lab .bus {
+	flex-wrap: wrap;
+	gap: 6px;
+}
+#toolPanel .lab h2 {
+	margin: 0;
+}
+.lab :is(button, select) {
+	border-radius: 8px;
+	font-size: 12px;
+	padding: 6px 8px;
+	min-width: 0;
+}
+#toolPanel .lab select {
+	background: var(--surface);
+	border: 1px solid var(--edge);
+	color: inherit;
+	flex: 1;
+}
+section.lab:is(#contour, #timegrid) canvas {
+	display: block;
+	width: 100%;
+	background: #090c17;
+	border: 1px solid var(--edge);
+	border-radius: 10px;
+	touch-action: none;
+	cursor: crosshair;
+}
+#toolPanel .lab button[aria-pressed="true"] {
+	border-color: var(--accent);
+	box-shadow: inset 0 0 0 1px currentColor;
+	color: var(--accent);
+	background: var(--tint);
+}
+#toolPanel .lab > label {
+	display: grid;
+	grid-template-columns: 65px minmax(0, 1fr) 64px;
+	gap: 5px;
+	align-items: center;
+	font-size: 12px;
+}
+.lab input[type="range"] {
+	width: 100%;
+	min-width: 0;
+}
+#toolPanel .lab output {
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+	font-size: 12px;
+}
+#nodes,
+#steps {
+	display: grid;
+	gap: 3px;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+#steps {
+	grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+#nodes button,
+#steps button {
+	padding: 5px 0;
+}
+#gridTip {
+	color: var(--muted);
+	line-height: 1.45;
+}
+#syncTempo {
+	color: var(--accent);
+}
+@media (max-width: 830px) {
+	#tabs {
+		grid-template-columns: repeat(2, 1fr);
+		grid-template-rows: repeat(4, 25px);
+	}
+	#tabs button {
+		min-height: 0;
+	}
+	section.lab:is(#contour, #timegrid) canvas {
+		max-height: 170px;
+	}
+}

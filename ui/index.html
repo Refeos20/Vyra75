@@ -35,8 +35,30 @@
 <button type="button" data-panel="settings" id="settingsTab" title="Playback settings" aria-label="Playback settings" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 18h10m4 0h4M3 12h10m4 0h4"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="15" cy="18" r="2"/></svg><span>Playback</span></button>
 <button type="button" data-panel="visual" id="visualTab" title="Visualizer" aria-label="Visualizer" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10v4m4-8v12m4-15v18m4-15v12m4-8v4"/></svg><span>Visualizer</span></button>
 <button type="button" data-panel="queue" id="queueTab" title="Queue" aria-label="Queue" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h17M3 11h10M3 17h8m5-4 5 4-5 4z"/></svg><span>Queue</span><small id="queueSize">0</small></button>
-<button type="button" data-panel="speed" id="speedTab" title="Playback speed" aria-label="Playback speed" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0H3ZM12 14l5-6M5 12h1m6-8v2m6 6h1"/><circle cx="12" cy="14" r="1.5"/></svg><span>Speed</span></button><button type="button" data-panel="rack" id="rackTab" title="Audio effects" aria-label="Audio effects" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h3l3-9 5 18 4-13 2 4h3"/></svg><span>Audio FX</span></button><button type="button" data-panel="tempo" id="tempoTab" title="BPM and metronome" aria-label="BPM and metronome" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21 9 3h6l5 18ZM6 16h12m-6 0 7-11m-4 3 3 2"/></svg><span>BPM</span></button></nav>
+<button type="button" data-panel="speed" id="speedTab" title="Playback speed" aria-label="Playback speed" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0H3ZM12 14l5-6M5 12h1m6-8v2m6 6h1"/><circle cx="12" cy="14" r="1.5"/></svg><span>Speed</span></button><button type="button" data-panel="rack" id="rackTab" title="Audio effects" aria-label="Audio effects" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h3l3-9 5 18 4-13 2 4h3"/></svg><span>Audio FX</span></button><button type="button" data-panel="tempo" id="tempoTab" title="BPM and metronome" aria-label="BPM and metronome" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21 9 3h6l5 18ZM6 16h12m-6 0 7-11m-4 3 3 2"/></svg><span>BPM</span></button><button type="button" id="contourTab" data-panel="contour" aria-label="Contour equalizer" title="Contour · 7-band parametric EQ" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17c5 0 5-11 10-11s5 11 10 11"/><circle cx="12" cy="6" r="2.5"/></svg><span>Contour</span></button>
+<button type="button" id="timegridTab" data-panel="timegrid" aria-label="Timegrid" title="Timegrid · Time and volume" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v16h18M4 16l6-9v9l6-9v9l5-8"/></svg><span>Timegrid</span></button></nav>
 <div id="toolPanel">
+<section class="lab" id="contour" hidden>
+<div class="bus"><h2>Contour</h2><label><input id="eqOn" type="checkbox" checked> EQ on</label><button id="flat" type="button">Flat</button></div>
+<canvas id="curve" width="720" height="400" aria-label="Equalizer response. Drag a band for gain and frequency, scroll for Q."></canvas>
+<div id="nodes"></div>
+<div class="bus"><select id="shape" aria-label="Band type"><option>Off</option><option>Bell</option><option>Low shelf</option><option>High shelf</option><option>High pass</option><option>Low pass</option><option>Notch</option></select><button id="zeroBand" type="button">Reset band</button></div>
+<label>Frequency<input id="freq" type="range" min="0" max="1000"><output id="hzValue"></output></label>
+<label>Gain<input id="gain" type="range" min="-180" max="180"><output id="dbValue"></output></label>
+<label>Q<input id="quality" type="range" min="0" max="1000"><output id="qValue"></output></label>
+</section>
+<section class="lab" id="timegrid" hidden>
+<div class="bus"><h2>Timegrid</h2><label><input id="gridOn" type="checkbox"> Enable</label></div>
+<div class="bus"><select aria-label="Pattern" id="pattern"><option>Custom</option><option>Clean</option><option>Half speed</option><option>Reverse</option><option>Stutter</option><option>Turntable stop</option><option>Gate</option><option>Pump</option></select><select id="length" aria-label="Loop length"><option value="1">1 beat</option><option value="2">2 beats</option><option selected value="4">4 beats</option></select></div>
+<div class="bus"><button type="button" id="timeLane">Time</button><button type="button" id="volLane">Volume</button><button id="clearLane" type="button">Clear lane</button></div>
+<canvas id="sequence" width="720" height="340" aria-label="Draw time or volume over 16 steps"></canvas>
+<div id="steps"></div>
+<label>Start<input id="startPoint" type="range" min="0" max="1000"><output id="startLabel"></output></label>
+<label>End<input id="endPoint" type="range" min="0" max="1000"><output id="endLabel"></output></label>
+<label>Mix<input id="gridMix" type="range" min="0" max="100" value="100"><output id="mixLabel"></output></label>
+<div class="bus"><small id="syncTempo">120 BPM</small><button type="button" id="saveSlot">Save</button><button type="button" id="loadSlot">Load</button><select id="slots" aria-label="Load slot"><option>1</option><option>2</option><option>3</option><option>4</option></select></div>
+<small id="gridTip">Drag to draw. Select a step to edit its endpoints.</small>
+</section>
 <section id="tempo" hidden>
 <div class="bus"><h2>Tempo</h2><button id="detect" type="button" disabled title="Detect BPM again">↻ Refresh</button></div>
 <div class="tempoValue"><input type="number" id="bpm" min="30" max="300" step="0.1" placeholder="—" disabled aria-label="Song BPM"><label for="bpm">BPM</label></div>
@@ -91,4 +113,3 @@
 <p id="editError" role="alert"></p>
 <div class="actions"><button id="close" type="button">Cancel</button><button class="primary" type="submit">Save changes</button></div></form></dialog>
 <script type="module" src="app.js"></script></body></html>
-

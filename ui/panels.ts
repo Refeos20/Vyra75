@@ -1,3 +1,4 @@
+import { analyzer } from "./lab.js";
 import { visualContrast } from "./main.js";
 import { tempoPanel } from "./tempo.js";
 
@@ -39,7 +40,16 @@ function applyEffects() {
 let panel = "visual";
 function activate(name: string) {
 	panel = name;
-	tempoPanel(name === "tempo");
+	tempoPanel(name === "tempo" || name === "timegrid");
+	if (timer !== undefined) {
+		clearInterval(timer);
+		timer = undefined;
+		void invoke("meter", { enabled: false });
+		void invoke("spectrum", { enabled: false });
+		bands.fill(0);
+		readings.fill(0);
+		draw();
+	}
 	for (const tab of tabs) {
 		const id = tab.dataset.panel as string;
 		tab.setAttribute("aria-pressed", String(name === id));
@@ -119,10 +129,15 @@ async function sample() {
 	if (sampling) return;
 	sampling = true;
 	try {
-		const ground = mode.value === "ground";
+		const eq = panel === "contour";
+		const ground = eq || mode.value === "ground";
 		const data = await invoke<number[]>(ground ? "spectrum" : "meter", {
 			enabled: true,
 		});
+		if (eq) {
+			if (panel === "contour" && timer !== undefined) analyzer(data);
+			return;
+		}
 		if (ground !== (mode.value === "ground")) return;
 		if (timer !== undefined) {
 			if (ground) {
@@ -145,7 +160,11 @@ async function sample() {
 }
 function refreshMeter() {
 	const on = active("levels") && active("motion") && !reduce.matches;
-	const run = on && playing && panel === "visual" && !document.hidden;
+	const run =
+		on &&
+		playing &&
+		(panel === "visual" || panel === "contour") &&
+		!document.hidden;
 	const state = !on ? "Off" : playing ? "Live" : "Idle";
 	if (get("live").textContent !== state) get("live").textContent = state;
 	if (run && timer === undefined)
@@ -156,6 +175,7 @@ function refreshMeter() {
 		invoke("meter", { enabled: false }).catch(console.error);
 		invoke("spectrum", { enabled: false }).catch(console.error);
 		bands.fill(0);
+		analyzer([]);
 		readings.fill(0);
 		draw();
 	}
