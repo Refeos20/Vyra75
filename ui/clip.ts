@@ -42,18 +42,22 @@ function release() {
 	if (url) URL.revokeObjectURL(url);
 	url = "";
 	source = undefined;
+	blob = undefined;
 	poster.width = poster.height = 1;
 }
 export async function display(data: Uint8Array, save: boolean) {
+	const oldBlob = blob;
 	const next = gifURL(data);
 	try {
 		const test = new Image();
 		test.src = next;
 		await test.decode();
 		if (save) await invoke("store_clip", data);
+		const newBlob = blob;
 		release();
 		url = next;
 		source = data;
+		blob = newBlob;
 		get("loops").style.setProperty(
 			"--ratio",
 			String(test.naturalWidth / test.naturalHeight),
@@ -64,6 +68,7 @@ export async function display(data: Uint8Array, save: boolean) {
 		paused = false;
 		note.textContent = `${poster.width} × ${poster.height} · ${(data.byteLength / 1048576).toFixed(2)} MB · On device`;
 	} catch (error) {
+		blob = oldBlob;
 		URL.revokeObjectURL(next);
 		throw error;
 	}
@@ -357,10 +362,56 @@ get("normalClip").onclick = () => {
 	speedText();
 	speed.dispatchEvent(new Event("change"));
 };
+const beatGif = get<HTMLInputElement>("beatGif");
+beatGif.checked = localStorage.getItem("beatGif") === "true";
+let blob: Blob | undefined,
+	beatTimer: number | undefined,
+	lastBeat: number | undefined;
+export function galleryClock(
+	seconds: number,
+	playing: boolean,
+	{ bpm, offset }: { bpm: number; offset: number },
+) {
+	clearTimeout(beatTimer);
+	const enabled = () =>
+		beatGif.checked && open && !image.hidden && !!url && !document.hidden;
+	if (!enabled()) {
+		lastBeat = undefined;
+		return;
+	}
+	const label = bpm ? `${bpm} BPM` : "Set BPM in Tempo";
+	if (get("beatLabel").textContent !== label)
+		get("beatLabel").textContent = label;
+	if (!playing || !bpm) {
+		lastBeat = undefined;
+		return;
+	}
+	const beat = ((seconds - offset) * bpm) / 60;
+	function fire(index: number) {
+		if (!enabled() || !blob) return;
+		if (lastBeat !== undefined && lastBeat !== index) {
+			const prev = url;
+			url = URL.createObjectURL(blob);
+			image.src = url;
+			URL.revokeObjectURL(prev);
+		}
+		lastBeat = index;
+	}
+	const index = Math.floor(beat);
+	if (lastBeat === undefined || index > lastBeat || index < lastBeat - 1)
+		fire(index);
+	const ms = 60000 / bpm / get<HTMLInputElement>("rate").valueAsNumber;
+	function next(i: number) {
+		if (!enabled()) return;
+		fire(i);
+		beatTimer = window.setTimeout(() => next(i + 1), ms);
+	}
+	beatTimer = window.setTimeout(() => next(index + 1), (index + 1 - beat) * ms);
+}
 function gifURL(data: Uint8Array) {
-	return URL.createObjectURL(
-		new Blob([retime(data, speed.valueAsNumber) as Uint8Array<ArrayBuffer>], {
-			type: "image/gif",
-		}),
+	blob = new Blob(
+		[retime(data, speed.valueAsNumber) as Uint8Array<ArrayBuffer>],
+		{ type: "image/gif" },
 	);
+	return URL.createObjectURL(blob);
 }

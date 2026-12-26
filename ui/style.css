@@ -2242,3 +2242,108 @@ body.clipDrag #clipTab {
 		height: 185px;
 	}
 }
+#shelf {
+	padding: 7px;
+	flex: none;
+}
+#shelf[aria-pressed="true"] {
+	color: var(--accent);
+	border-color: var(--accent);
+}
+#list .cover {
+	position: relative;
+	cursor: default;
+}
+#list .cover:hover::after {
+	content: "▶";
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	background: #0006;
+	color: #fffd;
+	font-size: 23px;
+}
+#list.tiles {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(145px, 100%), 1fr));
+	align-content: start;
+	gap: 12px;
+}
+#list.tiles .row:not([hidden]) {
+	display: block;
+	aspect-ratio: 1;
+	padding: 0;
+	overflow: hidden;
+	background: none;
+	cursor: default;
+}
+#list.tiles .row::before,
+#list.tiles .row::after,
+#list.tiles .row > :not(.song),
+#list.tiles .copy {
+	display: none;
+}
+#list.tiles .song,
+#list.tiles .cover {
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	max-width: none;
+	cursor: default;
+}
+#list.tiles .cover {
+	font-size: 48px;
+}
+#list.tiles .row.active {
+	outline: 2px solid var(--accent);
+}
+#list.tiles :is(#empty, #customEmpty) {
+	grid-column: 1 / -1;
+}
+#lightbox {
+	margin: auto;
+	padding: 0;
+	border: 0;
+	width: min(88vw, 88vh);
+	height: min(88vw, 88vh);
+	max-width: 90vw;
+	max-height: 90vh;
+	overflow: hidden;
+	cursor: zoom-out;
+}
+#lightbox::backdrop {
+	background: #000c;
+}
+#current .zoomable {
+	cursor: zoom-in;
+}
+#current .copy {
+	grid-template-columns: minmax(0, 1fr);
+}
+#current .ticker {
+	display: inline-block;
+	width: max-content;
+}
+#current :is(b, .info):hover {
+	text-overflow: clip;
+}
+@media (max-width: 1020px) {
+	#queueSize {
+		display: none;
+	}
+	#tabs #queueTab {
+		justify-content: center;
+		align-items: center;
+	}
+}
+@media (max-width: 760px) {
+	#count {
+		display: none;
+	}
+	#current .zoomable {
+		display: grid;
+		width: 32px;
+		height: 32px;
+	}
+}

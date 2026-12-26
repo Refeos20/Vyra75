@@ -2,6 +2,7 @@ import "./theme.js";
 import "./stars.js";
 import { arrange } from "./arrange.js";
 import { bannerPicker, bindBanner } from "./banners.js";
+import { galleryClock } from "./clip.js";
 import { chooseCover, dropCover } from "./crop.js";
 import { grip } from "./drag.js";
 import { displayArt, spinArt } from "./focus.js";
@@ -25,7 +26,7 @@ import {
 	visibleIds,
 } from "./playlists.js";
 import { studio } from "./studio.js";
-import { tempoTrack, updateBpm } from "./tempo.js";
+import { beatInfo, tempoTrack, updateBpm } from "./tempo.js";
 
 type Tags = {
 	bpm: number | null;
@@ -145,6 +146,24 @@ const observer = new IntersectionObserver((entries) => {
 			.catch(note);
 	}
 });
+const shelf = get("shelf");
+function layout(grid: boolean) {
+	list.classList.toggle("tiles", grid);
+	shelf.setAttribute("aria-pressed", String(grid));
+	shelf.title = grid ? "Show song list" : "Show cover grid";
+}
+layout(localStorage.getItem("tiles") === "true");
+shelf.onclick = () => {
+	layout(!list.classList.contains("tiles"));
+	localStorage.setItem("tiles", String(list.classList.contains("tiles")));
+};
+const lightbox = get<HTMLDialogElement>("lightbox"),
+	large = get<HTMLImageElement>("largeArt");
+lightbox.onclick = () => lightbox.close();
+lightbox.onclose = () => {
+	URL.revokeObjectURL(large.src);
+	large.removeAttribute("src");
+};
 function song(node: HTMLElement, t: Track) {
 	const old = node.querySelector(".cover");
 	if (old) observer.unobserve(old);
@@ -159,6 +178,46 @@ function song(node: HTMLElement, t: Track) {
 		el("span", "info", t.tags.artist || "Unknown artist"),
 	);
 	node.replaceChildren(cover, copy);
+	node.setAttribute("aria-label", t.tags.title);
+	if (node.id === "current") {
+		if (t.cover) {
+			cover.classList.add("zoomable");
+			cover.title = "View cover";
+			cover.onclick = async () => {
+				try {
+					const bytes = await invoke<ArrayBuffer>("artwork", { id: t.id });
+					if (!cover.isConnected || lightbox.open) return;
+					large.src = URL.createObjectURL(new Blob([bytes]));
+					lightbox.showModal();
+				} catch (e) {
+					note(e);
+				}
+			};
+		}
+		for (const label of copy.querySelectorAll<HTMLElement>("b,.info")) {
+			const text = el("span", "ticker", label.textContent ?? "");
+			label.replaceChildren(text);
+			label.onmouseenter = () => {
+				const excess = text.offsetWidth - label.clientWidth;
+				if (excess > 1)
+					text.animate(
+						[
+							{ transform: "translateX(0)" },
+							{ transform: `translateX(-${excess}px)` },
+						],
+						{
+							duration: Math.max(1500, excess * 42),
+							direction: "alternate",
+							iterations: Infinity,
+							delay: 250,
+						},
+					);
+			};
+			label.onmouseleave = () => {
+				for (const a of text.getAnimations()) a.cancel();
+			};
+		}
+	} else cover.title = "Play now";
 }
 function render(t: Track) {
 	const row = get(`row${t.id}`);
@@ -326,7 +385,15 @@ function add(t: Track) {
 		button = el("button", "song"),
 		edit = el("button", "editSong", "Edit");
 	row.id = `row${t.id}`;
-	button.onclick = () => select(t);
+	button.onclick = (event) =>
+		select(
+			t,
+			list.classList.contains("tiles") ||
+				!!(event.target as Element).closest(".cover"),
+		);
+	row.addEventListener("click", (event) => {
+		if (!(event.target as Element).closest("button")) void select(t);
+	});
 	edit.onclick = () => {
 		editing = t;
 		songImage.open(t.id, t.tags.title, t.banner);
@@ -401,8 +468,8 @@ const modes = {
 	songForever: ["Repeat song forever", "∞"],
 	playlistOnce: ["Repeat playlist once", "1×"],
 	playlistForever: ["Repeat playlist forever", "∞"],
-	leastPlayed: ["Shuffle least played · bottom third", "↓"],
-	favorites: ["Shuffle favorites · top third", "♥"],
+	leastPlayed: ["Shuffle least played · adaptive", "↓"],
+	favorites: ["Shuffle favorites · adaptive", "♥"],
 } as const;
 type Mode = keyof typeof modes;
 const order = Object.keys(modes) as Mode[];
@@ -450,6 +517,7 @@ function update(status: Status) {
 	lyricsTrack(status.id, song?.tags.title);
 	lyricsPosition(status.position);
 	progress(status.position);
+	galleryClock(status.position, status.playing, beatInfo());
 	if (status.mode && status.mode !== repeat) showMode(status.mode);
 	if (status.id && status.id !== selected?.id) {
 		const track = library.get(status.id);
@@ -496,7 +564,7 @@ async function transport(action: string, seconds?: number, mode?: Mode) {
 		return false;
 	}
 }
-async function select(t: Track) {
+async function select(t: Track, instant = false) {
 	if (busy) return;
 	busy = true;
 	highlight(t);
@@ -506,6 +574,7 @@ async function select(t: Track) {
 	seeking = false;
 	update({ playing: false, position: 0 });
 	if (await transport("load")) {
+		if (instant) await transport("toggle");
 		play.disabled = false;
 		seek.disabled = !t.duration;
 	}

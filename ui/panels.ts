@@ -55,7 +55,11 @@ function activate(name: string, preview = false) {
 	panel = name;
 	lyricsPanel(name === "lyrics");
 	showClip(name === "loops", preview);
-	tempoPanel(name === "tempo" || name === "timegrid");
+	tempoPanel(
+		name === "tempo" ||
+			name === "timegrid" ||
+			(name === "loops" && input("beatGif").checked),
+	);
 	if (timer !== undefined) {
 		clearInterval(timer);
 		timer = undefined;
@@ -75,6 +79,10 @@ function activate(name: string, preview = false) {
 for (const button of tabs)
 	button.onclick = () => activate(button.dataset.panel as string);
 
+input("beatGif").onchange = () => {
+	localStorage.setItem("beatGif", String(input("beatGif").checked));
+	tempoPanel(input("beatGif").checked);
+};
 let beforeClip: string | undefined;
 export function isClip(paths: string[]) {
 	return paths.length === 1 && /\.(gif|mp4|mov|webm|m4v)$/i.test(paths[0]);

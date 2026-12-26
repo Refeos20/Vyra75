@@ -172,6 +172,9 @@ async function scan(alternate = false) {
 		}
 	}
 }
+export function beatInfo() {
+	return { bpm: bpm.validity.valid ? bpm.valueAsNumber : 0, offset };
+}
 export function tempoPanel(visible: boolean) {
 	open = visible;
 	if (open && current && !keys.has(current)) void scan();

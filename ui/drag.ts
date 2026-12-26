@@ -47,6 +47,11 @@ export function grip(
 	};
 	row.ondragstart = (e) => e.preventDefault();
 	row.onpointerdown = (e) => {
+		if (
+			list.classList.contains("tiles") ||
+			(e.target as Element).closest(".cover")
+		)
+			return;
 		if (saving || settling || !e.isPrimary || e.button !== 0) return;
 		const button = (e.target as Element).closest("button");
 		if (button && button !== handle && !button.classList.contains("song"))

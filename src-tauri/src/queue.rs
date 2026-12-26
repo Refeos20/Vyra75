@@ -230,7 +230,14 @@ impl Queue {
                 score(id)
             }
         });
-        let cutoff = score(candidates.get(candidates.len().div_ceil(3).checked_sub(1)?)?);
+        let size = candidates.len();
+        let pool = match size {
+            0 => return None,
+            1..=3 => 1,
+            4..=12 => size.div_ceil(2),
+            _ => size.div_ceil(3) + size.isqrt().min(size / 4),
+        };
+        let cutoff = score(&candidates[pool - 1]);
         let n = candidates
             .iter()
             .take_while(|id| {
@@ -241,8 +248,13 @@ impl Queue {
                 }
             })
             .count();
-        let id = candidates
-            [std::collections::hash_map::RandomState::new().hash_one(self.current) as usize % n];
+        candidates.truncate(n);
+        for (recent, _) in self.history.iter().rev().take((n / 2).min(256)) {
+            candidates.retain(|v| v != recent);
+        }
+        let id = candidates[std::collections::hash_map::RandomState::new().hash_one(self.current)
+            as usize
+            % candidates.len()];
         self.remember();
         self.current = Some(id);
         self.anchor = Some(id);
@@ -292,6 +304,18 @@ impl Queue {
 #[cfg(test)]
 mod tests {
     use super::{Direction, Queue, Repeat::*};
+    #[test]
+    fn ranked_pool_avoids_recent_songs() {
+        let mut q = Queue::default();
+        q.select(1, (1..=100).collect());
+        q.set(Favorites);
+        let counts = (1..=100).map(|id| (id, id)).collect();
+        let mut seen = std::collections::HashSet::new();
+        for _ in 0..15 {
+            let next = q.advance_ranked(&counts).unwrap();
+            assert!(next > 50 && seen.insert(next));
+        }
+    }
     #[test]
     fn ranked_play_and_history() {
         let mut q = Queue::default();

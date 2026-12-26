@@ -110,6 +110,14 @@ export async function inspectControls(expected: number) {
 	if (expected) {
 		const row = document.querySelector<HTMLElement>(".row:not([hidden])");
 		if (!row) throw Error("No visible track");
+		const grid = find("list").classList.contains("tiles");
+		if (!grid) find("shelf").click();
+		requireState(
+			getComputedStyle(row.querySelector(".copy") as HTMLElement).display ===
+				"none",
+			"Cover grid",
+		);
+		find("shelf").click();
 		requireState(!!row.querySelector(".grip"), "Reordering handle");
 		row.querySelector<HTMLButtonElement>(".trash")?.click();
 		requireState(visible("deleteDialog"), "Delete confirmation");
@@ -410,7 +418,7 @@ export async function inspectControls(expected: number) {
 	find("clipTab").click();
 	requireState(visible("clipStage") && visible("pickClip"), "Loops panel");
 	requireState(
-		visible("savedClips") && visible("clipSpeed"),
+		visible("savedClips") && visible("clipSpeed") && visible("beatGif"),
 		"Gallery controls",
 	);
 	const gifBytes = await inspectConversion();
