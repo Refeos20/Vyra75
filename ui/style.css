@@ -2318,7 +2318,7 @@ body.clipDrag #clipTab {
 #current .zoomable {
 	cursor: zoom-in;
 }
-#current .copy {
+footer #current .copy:not([hidden]) {
 	grid-template-columns: minmax(0, 1fr);
 }
 #current .ticker {
@@ -2346,4 +2346,39 @@ body.clipDrag #clipTab {
 		width: 32px;
 		height: 32px;
 	}
+}
+
+#songInfo:not([hidden]),
+#infoResult:not([hidden]) {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 10px;
+	font-size: 13px;
+}
+#tools #toolPanel #songInfo label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+#tools #toolPanel #songInfo :is(input:not([type="checkbox"]), select) {
+	flex: 1;
+	min-width: 0;
+	width: 100%;
+	padding: 8px;
+	border-radius: 8px;
+	color: inherit;
+	background: var(--base);
+	border: 1px solid var(--edge);
+}
+#songInfo h3 {
+	margin: 5px 0 0;
+}
+#songInfo small {
+	line-height: 1.55;
+	color: var(--muted);
+}
+#infoPicture {
+	width: 80px;
+	height: 80px;
+	border-radius: 9px;
 }

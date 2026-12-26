@@ -6,6 +6,7 @@ import { galleryClock } from "./clip.js";
 import { chooseCover, dropCover } from "./crop.js";
 import { grip } from "./drag.js";
 import { displayArt, spinArt } from "./focus.js";
+import { setupInfo } from "./info.js";
 import { progress } from "./lab.js";
 import { lyricsPosition, lyricsTrack } from "./lyrics.js";
 import { time } from "./main.js";
@@ -763,6 +764,50 @@ async function pick() {
 	if (!importing) await batch(await invoke<string[]>("pick"));
 }
 async function init() {
+	setupInfo(
+		() => [...library.values()],
+		() => selected?.id,
+		async (id, data, art) => {
+			const t = library.get(id);
+			if (!t) throw Error("Song unavailable");
+			const cover = art
+				? await chooseCover(data.title || t.tags.title, false, 1, art)
+				: null;
+			if (cover === undefined) return false;
+			const banner =
+				cover && input("makeBanner").checked
+					? await bannerFrom(cover)
+					: undefined;
+			const tags = {
+				title: data.title || t.tags.title,
+				artist: data.artist || t.tags.artist,
+				genre: data.genre || t.tags.genre,
+				year: data.year || t.tags.year,
+				bpm: data.bpm ?? t.tags.bpm,
+			};
+			await invoke("edit", {
+				id,
+				tags,
+				mix: t.mix,
+				cover: cover ?? undefined,
+				banner,
+			});
+			const old = t.tags.bpm;
+			t.tags = tags;
+			if (cover) t.cover = true;
+			if (banner) {
+				t.banner = true;
+				bindBanner(get("row" + id), "song", id, true);
+			}
+			render(t);
+			if (selected === t) lyricsTrack(id, tags.title);
+			const errors: string[] = [];
+			await estimateMissing(t, errors);
+			if (old !== tags.bpm) updateBpm(id, tags.bpm, tags);
+			if (errors.length) note(errors.join(" "));
+			return true;
+		},
+	);
 	get("add").onclick = get("browse").onclick = () => pick().catch(note);
 	for (const t of await invoke<Track[]>("list")) add(t);
 	await restore();

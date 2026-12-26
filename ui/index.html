@@ -39,8 +39,25 @@
 <button type="button" data-panel="speed" id="speedTab" title="Playback speed" aria-label="Playback speed" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0H3ZM12 14l5-6M5 12h1m6-8v2m6 6h1"/><circle cx="12" cy="14" r="1.5"/></svg><span>Speed</span></button><button type="button" data-panel="rack" id="rackTab" title="Audio effects" aria-label="Audio effects" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h3l3-9 5 18 4-13 2 4h3"/></svg><span>Audio FX</span></button><button type="button" data-panel="tempo" id="tempoTab" title="BPM and metronome" aria-label="BPM and metronome" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21 9 3h6l5 18ZM6 16h12m-6 0 7-11m-4 3 3 2"/></svg><span>BPM</span></button><button type="button" id="contourTab" data-panel="contour" aria-label="Contour equalizer" title="Contour · 7-band parametric EQ" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17c5 0 5-11 10-11s5 11 10 11"/><circle cx="12" cy="6" r="2.5"/></svg><span>Contour</span></button>
 <button type="button" id="timegridTab" data-panel="timegrid" aria-label="Timegrid" title="Timegrid · Time and volume" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v16h18M4 16l6-9v9l6-9v9l5-8"/></svg><span>Timegrid</span></button><button id="clipTab" type="button" data-panel="loops" title="Gallery · GIFs and short videos" aria-label="GIFs and short videos" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M10 8l6 4-6 4z"/></svg><span>Gallery</span></button>
 <button type="button" data-panel="lyrics" id="lyricsTab" title="Song lyrics" aria-label="Lyrics" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h10M4 15h7M4 20h4M19 18V10l3 2"/><ellipse cx="16.5" cy="18.5" rx="2.5" ry="2"/></svg><span>Lyrics</span></button>
-</nav>
+<button id="infoTab" data-panel="songInfo" type="button" aria-label="Song info" title="Song info" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></svg><span>Song info</span></button></nav>
 <div id="toolPanel">
+<section id="songInfo" hidden><h2>Song info</h2>
+<label><input type="checkbox" id="readTags" checked>Read local song tags on import</label>
+<label><input type="checkbox" id="readArt" checked>Preview embedded and linked covers</label>
+<label><input type="checkbox" id="makeBanner">Make banners from approved covers</label>
+<label><input type="checkbox" id="scanMissing">Detect missing BPM</label>
+<h3>Match a track link</h3>
+<small>YouTube Music, SoundCloud, Spotify, Apple Music or Deezer. Metadata and artwork only.</small>
+<input type="url" aria-label="Track link" id="infoUrl" autocomplete="off" placeholder="Paste a track link">
+<button type="button" class="primary" id="lookupInfo">Look up details</button><small id="infoStatus" role="status"></small>
+<div id="infoResult" hidden><img alt="Cover preview" id="infoPicture" hidden>
+<select id="infoSong" aria-label="Library song"></select>
+<label>Title<input id="meta-title" maxlength="250"></label>
+<label>Artist<input id="meta-artist" maxlength="250"></label>
+<label>Genre<input id="meta-genre" maxlength="120"></label>
+<label>Year<input id="meta-year" pattern="[0-9]{4}"></label>
+<label>BPM<input id="meta-bpm" type="number" step="0.1" min="30" max="300"></label>
+<small>Blank fields keep existing values.</small><button type="button" id="applyInfo">Apply to selected song</button></div></section>
 <section id="lyrics" hidden>
 <div class="lyricBar"><h2 id="lyricSong">Lyrics</h2><button type="button" id="lyricEdit" disabled>Edit</button><button type="button" id="lyricExpand">Expand</button></div>
 <div class="lyricBar"><div id="readTools" class="lyricBar"><button type="button" id="lyricFit">Fit</button><input id="lyricSize" type="range" min="11" max="32" value="17" aria-label="Lyrics font size"></div><button type="button" id="addBlock" hidden disabled>+ Block</button><small id="lyricState"></small><button type="button" hidden id="retryLyrics">Retry save</button></div>

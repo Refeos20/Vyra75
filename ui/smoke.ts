@@ -371,6 +371,11 @@ export async function inspectControls(expected: number) {
 			visible("add"),
 		"Main import only",
 	);
+	find("infoTab").click();
+	requireState(
+		visible("readTags") && visible("infoUrl") && visible("lookupInfo"),
+		"Song info",
+	);
 	find("lyricsTab").click();
 	requireState(
 		visible("lyricEdit") && visible("lyricState") && visible("lyricFit"),

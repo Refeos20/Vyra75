@@ -3845,10 +3845,12 @@ dependencies = [
  "rodio",
  "rusqlite",
  "serde",
+ "serde_json",
  "symphonia",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
+ "url",
  "windows 0.62.2",
 ]
 

@@ -7,6 +7,7 @@ mod clip;
 mod contour;
 mod custom;
 mod dsp;
+mod info;
 mod key;
 mod library;
 mod lyrics;
@@ -225,6 +226,8 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            info::check_link,
+            info::link_art,
             custom::click_sound,
             metadata::embedded_art,
             lyrics::lyrics,
