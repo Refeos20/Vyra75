@@ -415,6 +415,15 @@ export async function inspectControls(expected: number) {
 		),
 		"Preset list unavailable",
 	);
+	find("openAbout").click();
+	const about = find("about");
+	requireState(
+		visible("about") &&
+			["Refeos20", "Codex"].every((name) => about.textContent?.includes(name)),
+		"About credits",
+	);
+	find("closeAbout").click();
+	requireState(!visible("about"), "Close About");
 	await find("openStats").onclick?.(new PointerEvent("click"));
 	requireState(
 		visible("stats") && find("ranking").childElementCount === expected,

@@ -2547,3 +2547,42 @@ footer #current .copy:not([hidden]) {
 #tileMenu [data-action="trash"] {
 	color: #ffadbe;
 }
+
+#openAbout {
+	display: grid;
+	place-items: center;
+	padding: 8px;
+	border-color: var(--edge);
+}
+#openAbout,
+#about #aboutTitle span {
+	color: var(--accent);
+}
+#about {
+	width: min(380px, 92vw);
+}
+#aboutTitle {
+	font-size: 30px;
+	letter-spacing: -1px;
+}
+#about p {
+	line-height: 1.6;
+}
+#about h3 {
+	font-size: 14px;
+	margin-bottom: 6px;
+}
+#about b {
+	color: var(--ink);
+}
+@media (max-width: 650px) {
+	header #openAbout {
+		padding: 4px;
+	}
+	header #add svg {
+		display: none;
+	}
+	header strong {
+		font-size: 28px;
+	}
+}

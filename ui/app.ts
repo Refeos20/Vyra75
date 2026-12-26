@@ -173,6 +173,7 @@ const dismissTileMenu = () => {
 };
 list.addEventListener("scroll", dismissTileMenu);
 window.addEventListener("resize", dismissTileMenu);
+get("openAbout").onclick = () => get<HTMLDialogElement>("about").showModal();
 const shelf = get("shelf");
 function layout(grid: boolean) {
 	list.classList.toggle("tiles", grid);
