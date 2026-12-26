@@ -419,7 +419,9 @@ export async function inspectControls(expected: number) {
 	const about = find("about");
 	requireState(
 		visible("about") &&
-			["Refeos20", "Codex"].every((name) => about.textContent?.includes(name)),
+			["Refeos20", "Codex", "Version 1.0"].every((name) =>
+				about.textContent?.includes(name),
+			),
 		"About credits",
 	);
 	find("closeAbout").click();

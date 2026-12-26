@@ -3840,7 +3840,7 @@ dependencies = [
 
 [[package]]
 name = "vyra75"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "cpal",
  "rodio",

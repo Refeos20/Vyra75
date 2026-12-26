@@ -2,6 +2,10 @@
 
 A single-window offline Windows player built with Tauri, Rodio and SQLite.
 
+## Windows x64 release
+
+Download the Vyra75-1.0-Windows-x64.zip asset from Releases, extract it, and open **Vyra75.exe**. Microsoft Edge WebView2 Runtime is required. Song info can look up public metadata and artwork on request. Playback uses local files.
+
 ## Local development
 
 Install the tools in [PLAN.md](PLAN.md). From a PowerShell session in this checkout, these lines select the installed toolchain and reuse the project-local caches used during development.
@@ -15,7 +19,7 @@ npm.cmd run verify
 npm.cmd run tauri dev
 ```
 
-For a standalone executable run `npm.cmd run tauri build -- --no-bundle`. The output is `src-tauri\target\release\vyra75.exe`. WebView2 must be installed. The app itself uses no network services.
+For a standalone executable run `npm.cmd run build` and then `cargo build --manifest-path src-tauri/Cargo.toml --release --locked --features tauri/custom-protocol`. The output is `src-tauri\target\release\vyra75.exe`.
 
 ## Playback
 

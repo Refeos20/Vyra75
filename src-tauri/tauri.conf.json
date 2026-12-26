@@ -1,6 +1,6 @@
 {
   "productName": "Vyra75",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "identifier": "local.vyra75.player",
   "build": {"beforeDevCommand":"npm run build","beforeBuildCommand":"npm run build","frontendDist":"../dist"},
   "app": {
