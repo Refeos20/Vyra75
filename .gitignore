@@ -6,3 +6,5 @@ src-tauri/gen/
 .cargo-cache/
 .npm-cache/
 /releases/
+/AGENTS.md
+/PLAN.md
