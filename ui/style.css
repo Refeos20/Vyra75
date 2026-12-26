@@ -2382,3 +2382,79 @@ footer #current .copy:not([hidden]) {
 	height: 80px;
 	border-radius: 9px;
 }
+#duck:not([hidden]) {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 10px;
+	font-size: 13px;
+}
+#duck :is(small, p) {
+	color: var(--muted);
+	line-height: 1.45;
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+#duck h3 {
+	margin: 4px 0;
+	border-top: 1px solid var(--line);
+	padding-top: 12px;
+}
+#duck .appLine {
+	padding: 9px 0;
+	border-bottom: 1px solid var(--edge);
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	overflow-wrap: anywhere;
+}
+#duck .appLine img {
+	width: 26px;
+	height: 26px;
+}
+#duck .appLine div {
+	min-width: 0;
+	flex: 1;
+}
+#duck .appLine small {
+	display: block;
+	font-size: 11px;
+}
+#tools #toolPanel #duck button {
+	font-size: 12px;
+	padding: 7px;
+}
+#tools #toolPanel #duck label {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+}
+#tools #toolPanel #duck :is(input[type="number"], select) {
+	width: 58px;
+	background: var(--base);
+	color: inherit;
+	border: 1px solid var(--edge);
+	border-radius: 8px;
+	padding: 6px;
+}
+#tools #toolPanel #duck :is(input[type="range"], select) {
+	min-width: 0;
+	flex: 1;
+}
+#duck .bus {
+	flex-wrap: wrap;
+}
+#duckChoices {
+	max-height: 210px;
+	overflow: auto;
+}
+#duckStatus {
+	color: var(--accent);
+}
+@media (min-width: 1021px) {
+	#tabs #duckTab,
+	#tabs #infoTab {
+		font-size: 12px;
+		gap: 4px;
+		padding-inline: 2px;
+	}
+}

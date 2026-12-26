@@ -3842,6 +3842,7 @@ dependencies = [
 name = "vyra75"
 version = "0.1.0"
 dependencies = [
+ "cpal",
  "rodio",
  "rusqlite",
  "serde",

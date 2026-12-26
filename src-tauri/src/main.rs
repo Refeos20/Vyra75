@@ -7,6 +7,7 @@ mod clip;
 mod contour;
 mod custom;
 mod dsp;
+mod duck;
 mod info;
 mod key;
 mod library;
@@ -200,6 +201,7 @@ fn main() {
     eprintln!("Starting Vyra75");
     tauri::Builder::default()
         .manage(Player::start())
+        .manage(duck::Monitor::default())
         .manage(playlists::DropPath::default())
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
@@ -226,6 +228,11 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            duck::app_rules,
+            duck::applications,
+            duck::microphones,
+            duck::mic_rule,
+            duck::reductions,
             info::check_link,
             info::link_art,
             custom::click_sound,

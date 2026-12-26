@@ -27,6 +27,7 @@ pub struct Levels(
     pub crate::contour::Controls,
     pub crate::timegrid::Controls,
     pub crate::custom::Kit,
+    pub Arc<crate::duck::Levels>,
 );
 impl Levels {
     pub fn meter(&self, enabled: bool) -> [f32; 2] {
@@ -101,6 +102,7 @@ fn add_click(l: f32, r: f32, click: f32) -> (f32, f32) {
     (l * factor + click, r * factor + click)
 }
 struct Stereo<S> {
+    gain: f32,
     stream_mix: Arc<Levels>,
     contour: crate::contour::Contour,
     timegrid: crate::timegrid::Grid,
@@ -146,6 +148,10 @@ impl<S: Source> Iterator for Stereo<S> {
             .voice
             .sample(&self.levels.9, &self.grid, self.source.clock.seconds(), hz);
         let (l, r) = add_click(l, r, (click + sample).clamp(-0.999, 0.999));
+        let target = self.levels.10.gain();
+        self.gain +=
+            (target - self.gain) * self.release * if target < self.gain { 3. } else { 0.65 };
+        let (l, r) = (l * self.gain, r * self.gain);
         self.envelope.push(&self.levels, l, r);
         if self.levels.5.load(Ordering::Relaxed) {
             self.levels.4.push((l + r) * 0.5, self.sample_rate())
@@ -216,6 +222,10 @@ impl Player {
         std::thread::spawn(move || {
             let mut session = Session::default();
             loop {
+                controls
+                    .10
+                    .playing
+                    .store(session.running, Ordering::Relaxed);
                 // Keep advancing while the WebView is minimized. Idle players sleep.
                 let command = if session.running {
                     match rx.recv_timeout(session.wake_after()) {
@@ -504,6 +514,7 @@ impl Session {
         self.stream_mix = Arc::default();
         self.apply_mix(levels, mix);
         sink.append(Stereo {
+            gain: levels.10.gain(),
             stream_mix: self.stream_mix.clone(),
             contour: Default::default(),
             timegrid: crate::timegrid::Grid::new(source.input.sample_rate()),

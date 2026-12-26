@@ -78,9 +78,8 @@ export function setupInfo(
 			);
 			matches.value = String(list.find((s) => s.match)?.id ?? current() ?? "");
 			for (const k of ["title", "artist", "genre", "year", "bpm"] as const)
-				input("meta-" + k).value = String(item[k] ?? "");
-			state.textContent =
-				item.provider + " · Check the artist and selected song before saving.";
+				input(`meta-${k}`).value = String(item[k] ?? "");
+			state.textContent = `${item.provider} · Check the artist and selected song before saving.`;
 			if (
 				item.thumbnail &&
 				input("readArt").checked &&

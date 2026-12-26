@@ -797,7 +797,7 @@ async function init() {
 			if (cover) t.cover = true;
 			if (banner) {
 				t.banner = true;
-				bindBanner(get("row" + id), "song", id, true);
+				bindBanner(get(`row${id}`), "song", id, true);
 			}
 			render(t);
 			if (selected === t) lyricsTrack(id, tags.title);

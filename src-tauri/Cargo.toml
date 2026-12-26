@@ -7,6 +7,7 @@ edition = "2021"
 tauri-build = "2"
 
 [dependencies]
+cpal = "0.16.0"
 url = "2.5.9"
 serde_json = "1"
 symphonia = { version = "0.5.5", default-features = false, features = ["mp3","ogg","vorbis","flac","wav","pcm"] }
@@ -49,4 +50,5 @@ opt-level = 2
 opt-level = 2
 [profile.dev.package.symphonia-format-riff]
 opt-level = 2
+
 

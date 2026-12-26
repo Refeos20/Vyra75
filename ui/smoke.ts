@@ -371,6 +371,13 @@ export async function inspectControls(expected: number) {
 			visible("add"),
 		"Main import only",
 	);
+	find("duckTab").click();
+	requireState(
+		visible("duckAmount") &&
+			visible("runningApps") &&
+			!(find("duckOn") as HTMLInputElement).checked,
+		"Auto volume",
+	);
 	find("infoTab").click();
 	requireState(
 		visible("readTags") && visible("infoUrl") && visible("lookupInfo"),

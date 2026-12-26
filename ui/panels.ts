@@ -1,4 +1,5 @@
 import { importClip, showClip } from "./clip.js";
+import { duckPanel } from "./duck.js";
 import { analyzer } from "./lab.js";
 import { lyricsPanel } from "./lyrics.js";
 import { visualContrast } from "./main.js";
@@ -53,6 +54,7 @@ function applyEffects() {
 let panel = "visual";
 function activate(name: string, preview = false) {
 	panel = name;
+	duckPanel(name === "duck");
 	lyricsPanel(name === "lyrics");
 	showClip(name === "loops", preview);
 	tempoPanel(
