@@ -112,12 +112,34 @@ export async function inspectControls(expected: number) {
 		if (!row) throw Error("No visible track");
 		const grid = find("list").classList.contains("tiles");
 		if (!grid) find("shelf").click();
-		requireState(
-			getComputedStyle(row.querySelector(".copy") as HTMLElement).display ===
-				"none",
-			"Cover grid",
-		);
-		find("shelf").click();
+		const list = find("list");
+		const before = list.style.width;
+		try {
+			for (const width of [300, 425, 550, 720]) {
+				list.style.width = `${width}px`;
+				const box = (selector: string) =>
+					(row.querySelector(selector) as HTMLElement).getBoundingClientRect();
+				const cover = box(".cover"),
+					title = box("b"),
+					artist = box(".info");
+				requireState(
+					cover.width >= 125 &&
+						Math.abs(cover.width - cover.height) < 1 &&
+						list.scrollWidth <= list.clientWidth + 1,
+					`Square covers at ${width}`,
+				);
+				requireState(
+					title.top >= cover.bottom &&
+						artist.top >= title.bottom &&
+						artist.height > 0 &&
+						artist.bottom <= row.getBoundingClientRect().bottom + 1,
+					`Grid labels at ${width}`,
+				);
+			}
+		} finally {
+			list.style.width = before;
+			find("shelf").click();
+		}
 		requireState(!!row.querySelector(".grip"), "Reordering handle");
 		row.querySelector<HTMLButtonElement>(".trash")?.click();
 		requireState(visible("deleteDialog"), "Delete confirmation");

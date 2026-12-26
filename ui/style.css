@@ -2266,36 +2266,56 @@ body.clipDrag #clipTab {
 }
 #list.tiles {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(145px, 100%), 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(min(126px, 100%), 1fr));
 	align-content: start;
-	gap: 12px;
+	gap: 16px 12px;
+	overflow-x: hidden;
+	scrollbar-gutter: stable;
 }
 #list.tiles .row:not([hidden]) {
 	display: block;
-	aspect-ratio: 1;
+	min-width: 0;
 	padding: 0;
-	overflow: hidden;
 	background: none;
+	box-shadow: none;
+	text-shadow: none;
 	cursor: default;
 }
 #list.tiles .row::before,
 #list.tiles .row::after,
-#list.tiles .row > :not(.song),
-#list.tiles .copy {
+#list.tiles .row > :not(.song) {
 	display: none;
 }
-#list.tiles .song,
-#list.tiles .cover {
+#list.tiles .song {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 7px;
 	width: 100%;
-	height: 100%;
-	margin: 0;
-	max-width: none;
 	cursor: default;
 }
 #list.tiles .cover {
-	font-size: 48px;
+	width: 100%;
+	height: auto;
+	aspect-ratio: 1;
+	min-height: 0;
+	font-size: 42px;
 }
-#list.tiles .row.active {
+#list:where(.tiles) .cover img {
+	position: absolute;
+	inset: 0;
+}
+#list.tiles .copy {
+	grid-template-columns: minmax(0, 1fr);
+	padding: 0 3px;
+	gap: 2px;
+	font-size: 14px;
+	line-height: 1.3;
+}
+#list.tiles .copy .info {
+	color: var(--muted);
+	font-size: 12px;
+}
+#list.tiles .row.active .cover {
 	outline: 2px solid var(--accent);
 }
 #list.tiles :is(#empty, #customEmpty) {

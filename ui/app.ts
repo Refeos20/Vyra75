@@ -218,7 +218,10 @@ function song(node: HTMLElement, t: Track) {
 				for (const a of text.getAnimations()) a.cancel();
 			};
 		}
-	} else cover.title = "Play now";
+	} else {
+		cover.title = "Play now";
+		copy.title = [t.tags.title, t.tags.artist].filter(Boolean).join(" · ");
+	}
 }
 function render(t: Track) {
 	const row = get(`row${t.id}`);
