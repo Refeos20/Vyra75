@@ -1,77 +1,100 @@
 # Vyra75
 
-A single-window offline Windows player built with Tauri, Rodio and SQLite.
+**A Windows music player for people who like to take a song apart, put it back together and keep their own library.**
 
-## Windows x64 release
+Vyra75 plays your local music and remembers how you like to hear it. You can give a quiet track its own volume setting, skip a long intro, repeat a favorite passage or slow down a difficult section while keeping the pitch steady. The next time you open that song, its saved edits are still there. Your original file stays untouched.
 
-Download the Vyra75-1.0-Windows-x64.zip asset from Releases, extract it, and open **Vyra75.exe**. Microsoft Edge WebView2 Runtime is required. Song info can look up public metadata and artwork on request. Playback uses local files.
+**Version 1.0 · Windows x64 · Offline playback · No account required**
 
-## Local development
+## Download and start listening
 
-Install the tools in [PLAN.md](PLAN.md). From a PowerShell session in this checkout, these lines select the installed toolchain and reuse the project-local caches used during development.
+1. Open **Releases** on the right side of the GitHub repository. Under **Assets**, download **Vyra75-1.0-Windows-x64.zip**.
+2. Extract the whole ZIP and open **Vyra75.exe**. The player runs directly from its folder and requires Microsoft Edge WebView2 Runtime.
+3. Drop a song into the library or click **Import media**. Choose a cover, adjust its crop or skip this step.
+4. Click the cover to play immediately. In list view, click the title to select the song first.
+
+The Windows build is unsigned. The ZIP includes a quick-start guide and third-party notices. A separate SHA-256 checksum is provided alongside the download. GitHub's automatic source archives are for building the project yourself.
+
+## A library that looks like your collection
+
+Switch between a detailed song list and a grid of square covers with titles and artists underneath. Search by song or artist, including while building a playlist. Tracks you already checked stay selected when you change the search.
+
+- Import MP3, Ogg Vorbis, WAV and FLAC files. Vyra75 can also extract audio from compatible local videos.
+- Edit the title, artist, year, genre and BPM. Crop cover art, create banners and give each playlist its own color.
+- Keep everything in **All songs**, then arrange tracks in as many custom playlists as you like. Drag rows to reorder them.
+- Right-click a cover in grid view to edit, queue or delete a song. Removing a song from a playlist keeps it in the library.
+- Use **Song info** to look up details or artwork from a public YouTube, YouTube Music, SoundCloud, Spotify, Apple Music or Deezer link. Review the result before applying it to a local song. Available fields depend on the provider.
+
+## Choose what plays next
+
+Queue individual songs, play a playlist in either direction, shuffle or set a repeat mode. Adjust how long two songs overlap during a crossfade. Ranked shuffle can favor your most-played tracks or bring less-heard songs back into rotation.
+
+Listening statistics count a play once you have heard at least 65% of a song. Playing the same short section repeatedly only counts that section once toward the threshold.
+
+## Work with a song
+
+Imagine learning a guitar part by ear. Open the waveform editor, zoom in with the mouse wheel and drag with the middle button to find the start of the phrase. Set the passage to repeat, slow down playback and adjust pitch independently. Use the tempo estimate to set a metronome, or enter and save your own BPM.
+
+- **Cuts and loops** save playback instructions for each song. You can skip sections or repeat them a set number of times without rewriting the audio.
+- **Speed and pitch** let you move from 0.1× to 10× speed. Link pitch to speed or adjust it separately.
+- **Tempo** estimates BPM and musical key. Use the built-in click or choose a local sound for a custom metronome with its own volume, rate and pitch.
+- **Lyrics** lets you write and rearrange titled blocks, stamp them with the current playback time and follow the highlighted lines as the song plays.
+
+## Shape the sound
+
+Use **Contour**, a seven-band parametric equalizer, to adjust individual frequency ranges and save presets. **Timegrid** applies repeating time and volume patterns. In the effects rack, combine distortion, lo-fi, delay, reverb, flanger, phaser, stereo shaping, chorus and transient shaping. Save combinations you want to use again.
+
+The player includes stereo balance, a peak limiter and optional gain up to 500%. Set volume and balance for an individual song or keep the global settings. **Auto volume** can lower playback while a chosen Windows application is in focus or when microphone input crosses a threshold. Microphone monitoring is optional. Loud background sounds can trigger it too.
+
+## Make the window your own
+
+Pick a theme color and choose which parts of the animated galaxy stay active. The visualizer can grow from the center, floor, ceiling or a circle. Put the current cover inside the circle and choose whether it spins.
+
+**Gallery** displays local GIFs and converts short videos into animations. Save favorites, adjust their speed or restart the animation on each beat. Hide the controls for a cleaner view.
+
+## Where your music lives
+
+Vyra75 stores its own copies of imported audio under `%LOCALAPPDATA%\local.vyra75.player\Library`. Moving the original file later will not break playback. Deleting a song through Vyra75 removes the managed copy and its library entries. Your original stays where you put it.
+
+To back up the library and local preferences, close Vyra75 and copy the entire `%LOCALAPPDATA%\local.vyra75.player` folder. You can paste that path into **Win + R**.
+
+Playback, editing and audio analysis work locally. The optional **Song info** lookup uses HTTPS for public metadata and artwork. It does not import streaming audio. There is no account or cloud sync.
+
+## How Vyra75 was made
+
+Refeos20 started with a sketch of a desktop player. The library and transport controls would stay together on the left, leaving space on the right for tools. That layout grew into a set of interchangeable panels, so you can switch from the queue to the equalizer or lyrics without losing your place in the library.
+
+Development happened in small, tested steps. The first version focused on copying audio safely and playing it back. Playlists, the waveform editor, visualizers and sound processing followed. Hands-on testing shaped details such as dragging a song by its row, keeping covers square in narrow windows and separating metronome volume from song volume.
+
+| Component | Role |
+| --- | --- |
+| Tauri 2 and WebView2 | Host the desktop interface and connect it to native Windows functions. |
+| Rust | Handles file access, library operations, audio processing and playback control. |
+| Rodio, Symphonia and CPAL | Decode and play audio, with CPAL also providing optional microphone input. |
+| SQLite | Stores library records, artwork, playlists and other persistent song data. |
+| Strict TypeScript, HTML and CSS | Render the interface without a frontend framework. |
+| Node.js | Builds the frontend and generates the galaxy texture and application icon. |
+
+## Build from source
+
+Use Windows x64 with stable Rust MSVC, rustfmt, Clippy, Visual Studio C++ Build Tools, the Windows SDK, WebView2, Git and Node.js with npm. From the project root in PowerShell, run the following commands.
 
 ```powershell
-$env:Path = "$HOME\.cargo\bin;C:\Program Files\nodejs;$env:Path"
-$env:CARGO_HOME = "$PWD\.cargo-cache"
-$env:npm_config_cache = "$PWD\.npm-cache"
 npm.cmd ci
 npm.cmd run verify
 npm.cmd run tauri dev
 ```
 
-For a standalone executable run `npm.cmd run build` and then `cargo build --manifest-path src-tauri/Cargo.toml --release --locked --features tauri/custom-protocol`. The output is `src-tauri\target\release\vyra75.exe`.
-
-## Playback
-
-Drop files into the window or use **Import audio**. Choose an image, drag to frame it, and adjust zoom or skip the cover. Each file gets its own choice. Cancel stops the remaining batch. Select a row, then press Play. Use Edit to change the title, artist, year and genre.
-
-Audio copies live under `%LOCALAPPDATA%\local.vyra75.player\Library`. The SQLite database in the same folder holds metadata and 512 × 512 JPEG covers. Back up the entire folder with Vyra75 closed. Imported titles start from filenames. Edits stay inside Vyra75.
-
-Boost starts off. Disabling it caps the level at 100%. The stereo limiter reacts immediately to sample peaks and releases over approximately 80 ms. The Center button resets balance. Seek is disabled when the decoder reports no duration.
-
-## Windows build notes
-
-On this workstation, Visual Studio 2019 produced an intermittent LNK1000 error. The successful development build used `$env:_LINK_ = "/DEBUG:NONE /INCREMENTAL:NO"` in the build shell. This disables linker debugging information and incremental linking for that session.
-
-If Git flags the sandbox-created repository owner, use `git -c safe.directory=D:/Vyra75 status` in this checkout. This applies only to that command.
-
-The integrated development build passed TypeScript, Biome, rustfmt, Clippy, three frontend tests and fourteen Rust tests. A startup check confirmed SQLite initialization. Desktop interaction and listening checks in PLAN.md remain manual.
-
-## Window startup check
-
-After building, run this from the repository root in PowerShell to check the actual WebView2 page. The debug-only smoke test exits after the library loads, drag-and-drop registers, WebView2 reports a styled first paint, and the main controls pass hit testing. An ordinary launch stays open.
+For the optimized executable, close the development player and run the following commands.
 
 ```powershell
-$p = Start-Process .\src-tauri\target\debug\vyra75.exe -ArgumentList '--smoke-test' -RedirectStandardError "$PWD\paint.log" -PassThru
-if (!$p.WaitForExit(90000)) { throw "No render acknowledgement within 90 seconds. Inspect paint.log and the window." }
-if ($p.ExitCode -ne 0 -or !(Select-String -Quiet -Path paint.log -Pattern 'Vyra75 painted:')) { throw "Render check failed. Inspect paint.log." }
-Get-Content paint.log
+npm.cmd run build
+cargo build --manifest-path src-tauri/Cargo.toml --release --locked --features tauri/custom-protocol
 ```
 
-## Playlists and appearance
+The executable is written to `src-tauri\target\release\vyra75.exe`. The verification script runs the TypeScript build, Biome checks, frontend tests, Rust formatting checks, compilation, Clippy and Rust tests.
 
-Use **All songs** to open the playlist switcher. It always includes every import. **New playlist** opens the color, name and track editor. Select a custom playlist and use the pencil button to update it. Changing membership or deleting a playlist leaves the library and audio intact. Imports into a custom playlist also appear in All songs.
+## Credits
 
-During import, drop one JPEG, PNG or WebP into the cover editor, then zoom and drag to adjust the crop. You can still use the image picker or skip the cover. For existing songs, open **Edit → Change cover**, then use the same crop tool or **Remove cover**. Choose **Save changes** in the details window to commit the edit.
-
-Open **Theme** in the top bar and drag the spectrum to change the accent and galaxy hue. The reset arrow restores purple. The hue is saved locally in WebView2. Playlist colors are stored independently in SQLite.
-
-## Repeat and motion
-
-The button beside Play cycles through off, repeat song once, repeat song forever, repeat playlist once and repeat playlist forever. Hover or focus it with Tab to see the current mode. Once means one extra play. Playlist once finishes the current pass before playing the list from the beginning one more time. Off follows your playback direction and stops at the end of the list.
-
-Selecting a track captures its playlist in display order. Browsing another playlist leaves that playback queue intact. Dragging tracks in the playing list updates its order immediately. Select a track again to pick up playlist membership edits. The audio worker handles repeat even while minimized.
-
-The build generates the spiral texture locally using Node.js (tested with Node 26). The background follows the theme hue and respects reduced-motion preferences.
-
-## Queue, order and playback
-
-Use **+** on a song to put it in the session queue. Queued songs play in insertion order, then playback resumes from the playlist position you left. Use **Play next now** to skip to the first queued song. Song repeat takes priority until it finishes or you skip. The queue resets on exit.
-
-Drag the title, cover, empty space or dotted handle on a song. The row follows the pointer while nearby rows slide aside. A short click still selects the track. For keyboard ordering, focus the handle and press ↑ or ↓. All songs and each custom playlist save their own order. A trash button opens a confirmation before removing the managed audio, cover, metadata and playlist entries. To keep the song in the library, uncheck it in the playlist editor instead.
-
-The right panel opens on the stereo visualizer. Choose **Center** for left and right levels around the middle, or **Ground** for bars rising from the bottom. **Power** controls bar contrast from 0% to 100%. Low settings keep active bars near the middle. Higher settings exaggerate differences in recent sound energy. Silence stays flat and playback volume stays unchanged. Both settings persist locally. **Playback** lets you move down (default), move up, or stop after each song. Optional crossfade overlaps tracks for up to one second, shortened for short tracks and skipped when duration is unknown.
-
-The second row starts with **Speed**. Adjust playback live from 0.1× to 10.0× in 0.1× steps. Pitch changes with speed. The rate applies across songs until reset or restart. The playhead shows your position in the original audio.
-
-**Effects** in the top bar saves individual display preferences locally. Turning off Animations stops galaxy rotation, twinkling and level-history animation. Turning off Galaxy background hides the entire star field. The visualizer stops sampling whenever hidden. The background runs at a capped rate, slows down when unfocused and stops when the document is hidden. Playback and queue transitions stay on the native worker.
+- **Refeos20** — original concept, interface design, feature direction and hands-on testing.
+- **Codex** — AI-assisted development, implementation, debugging and automated tests.
