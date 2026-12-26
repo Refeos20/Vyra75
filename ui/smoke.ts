@@ -167,6 +167,7 @@ export async function inspectControls(expected: number) {
 		for (let n = 0; n < 100 && find("queueSize").textContent !== "0"; n++)
 			await new Promise((r) => setTimeout(r, 20));
 		requireState(find("queueSize").textContent === "0", "Clear");
+		if (grid) find("shelf").click();
 	}
 	find("visualTab").click();
 	const sky = find("galaxy");

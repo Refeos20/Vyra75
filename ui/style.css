@@ -2411,7 +2411,7 @@ footer #current .copy:not([hidden]) {
 	width: 26px;
 	height: 26px;
 }
-#duck .appLine div {
+#toolPanel #duck .appLine div {
 	min-width: 0;
 	flex: 1;
 }
@@ -2440,7 +2440,7 @@ footer #current .copy:not([hidden]) {
 	min-width: 0;
 	flex: 1;
 }
-#duck .bus {
+#toolPanel #duck .bus {
 	flex-wrap: wrap;
 }
 #duckChoices {
