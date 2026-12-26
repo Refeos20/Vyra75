@@ -19,6 +19,7 @@ import {
 	syncPanel,
 } from "./panels.js";
 import {
+	filterSongs,
 	include,
 	register,
 	restore,
@@ -147,6 +148,31 @@ const observer = new IntersectionObserver((entries) => {
 			.catch(note);
 	}
 });
+const tileMenu = get("tileMenu");
+let menuRow: HTMLElement | null = null;
+list.oncontextmenu = (event) => {
+	const row = (event.target as Element).closest<HTMLElement>(".row");
+	if (!row || !list.classList.contains("tiles")) return;
+	menuRow = row;
+	tileMenu.showPopover();
+	const rect = row.getBoundingClientRect();
+	const x = event.clientX || rect.left + 8,
+		y = event.clientY || rect.top + 8;
+	tileMenu.style.left = `${Math.max(6, Math.min(x, innerWidth - tileMenu.offsetWidth - 6))}px`;
+	tileMenu.style.top = `${Math.max(6, Math.min(y, innerHeight - tileMenu.offsetHeight - 6))}px`;
+	tileMenu.querySelector("button")?.focus({ preventScroll: true });
+};
+tileMenu.onclick = (e) => {
+	const action = (e.target as HTMLElement).closest("button")?.dataset.action;
+	if (!action) return;
+	tileMenu.hidePopover();
+	menuRow?.querySelector<HTMLButtonElement>(`.${action}`)?.click();
+};
+const dismissTileMenu = () => {
+	if (tileMenu.matches(":popover-open")) tileMenu.hidePopover();
+};
+list.addEventListener("scroll", dismissTileMenu);
+window.addEventListener("resize", dismissTileMenu);
 const shelf = get("shelf");
 function layout(grid: boolean) {
 	list.classList.toggle("tiles", grid);
@@ -460,6 +486,7 @@ form.onsubmit = async (e) => {
 		if (changed) updateBpm(t.id, tags.bpm, tags);
 		if (t === selected) lyricsTrack(t.id, tags.title);
 		render(t);
+		filterSongs();
 		editor.close();
 	} catch (err) {
 		get("editError").textContent = String(err);
@@ -539,8 +566,7 @@ function update(status: Status) {
 		play.disabled = !selected && !status.pending?.length;
 		pendingCount = status.pending.length;
 	}
-	if (play.textContent !== (playing ? "Ⅱ" : "▶"))
-		play.textContent = playing ? "Ⅱ" : "▶";
+
 	play.setAttribute("aria-label", playing ? "Pause" : "Play");
 	if (!seeking) {
 		seek.value = String(status.position);
@@ -803,6 +829,7 @@ async function init() {
 				bindBanner(get(`row${id}`), "song", id, true);
 			}
 			render(t);
+			filterSongs();
 			if (selected === t) lyricsTrack(id, tags.title);
 			const errors: string[] = [];
 			await estimateMissing(t, errors);

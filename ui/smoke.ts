@@ -13,6 +13,22 @@ export async function inspectControls(expected: number) {
 		const box = node.getBoundingClientRect();
 		return box.left + box.width / 2;
 	};
+	const icon = find("play").querySelector("svg") as SVGElement;
+	requireState(
+		Math.abs(center(find("play")) - center(icon)) < 1 &&
+			Math.abs(
+				find("play").getBoundingClientRect().top +
+					22 -
+					icon.getBoundingClientRect().top -
+					11,
+			) < 1,
+		"Play icon alignment",
+	);
+	const enterSearch = (id: string, value: string) => {
+		const field = find(id) as HTMLInputElement;
+		field.value = value;
+		field.dispatchEvent(new Event("input"));
+	};
 	const repeat = find("repeat");
 	requireState(
 		Math.abs(
@@ -110,6 +126,12 @@ export async function inspectControls(expected: number) {
 	if (expected) {
 		const row = document.querySelector<HTMLElement>(".row:not([hidden])");
 		if (!row) throw Error("No visible track");
+		find("songFindToggle").click();
+		enterSearch("songFind", "__no_track_9275__");
+		requireState(row.hidden && visible("songFindEmpty"), "Library filter");
+		enterSearch("songFind", row.querySelector("b")?.textContent ?? "");
+		requireState(!row.hidden, "Title search");
+		find("songFindToggle").click();
 		const grid = find("list").classList.contains("tiles");
 		if (!grid) find("shelf").click();
 		const list = find("list");
@@ -141,10 +163,31 @@ export async function inspectControls(expected: number) {
 			find("shelf").click();
 		}
 		requireState(!!row.querySelector(".grip"), "Reordering handle");
-		row.querySelector<HTMLButtonElement>(".trash")?.click();
+		find("shelf").click();
+		const tileAction = (action: string) => {
+			row.dispatchEvent(
+				new MouseEvent("contextmenu", {
+					bubbles: true,
+					cancelable: true,
+					clientX: innerWidth - 1,
+					clientY: innerHeight - 1,
+				}),
+			);
+			const bounds = find("tileMenu").getBoundingClientRect();
+			requireState(
+				visible("tileMenu") &&
+					bounds.right <= innerWidth &&
+					bounds.bottom <= innerHeight,
+				"Grid menu position",
+			);
+			find("tileMenu")
+				.querySelector<HTMLButtonElement>(`[data-action="${action}"]`)
+				?.click();
+		};
+		tileAction("trash");
 		requireState(visible("deleteDialog"), "Delete confirmation");
 		find("keep").click();
-		row.querySelector<HTMLButtonElement>(".editSong")?.click();
+		tileAction("editSong");
 		requireState(visible("changeCover"), "Cover editor missing");
 		await find("openCuts").onclick?.(new PointerEvent("click"));
 		requireState(
@@ -181,7 +224,8 @@ export async function inspectControls(expected: number) {
 		);
 		find("cancel").click();
 		find("close").click();
-		row.querySelector<HTMLButtonElement>(".addQueue")?.click();
+		tileAction("addQueue");
+		find("shelf").click();
 		for (let n = 0; n < 100 && find("queueSize").textContent !== "1"; n++)
 			await new Promise((r) => setTimeout(r, 20));
 		requireState(find("queueSize").textContent === "1", "Enqueue");
@@ -275,6 +319,22 @@ export async function inspectControls(expected: number) {
 			find("members").querySelectorAll("input").length === expected,
 		"New playlist form failed",
 	);
+	if (expected) {
+		const member = find("members").querySelector("input") as HTMLInputElement;
+		member.checked = true;
+		find("memberFindToggle").click();
+		enterSearch("memberFind", "__no_track_9275__");
+		requireState(
+			!member.checkVisibility() && visible("memberFindEmpty"),
+			"Playlist filter",
+		);
+		find("memberFindToggle").click();
+		requireState(
+			member.checked && member.checkVisibility(),
+			"Preserve playlist selection",
+		);
+		member.checked = false;
+	}
 	find("playlistBanner").click();
 	requireState(
 		visible("preview") && (find("preview") as HTMLCanvasElement).height === 180,

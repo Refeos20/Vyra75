@@ -38,7 +38,13 @@ export function grip(
 		}
 	}
 	handle.onkeydown = (e) => {
-		if (saving || settling || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
+		if (
+			list.classList.contains("filtering") ||
+			saving ||
+			settling ||
+			!["ArrowUp", "ArrowDown"].includes(e.key)
+		)
+			return;
 		e.preventDefault();
 		const ids = visibleIds(),
 			index = ids.indexOf(id);
@@ -49,6 +55,7 @@ export function grip(
 	row.onpointerdown = (e) => {
 		if (
 			list.classList.contains("tiles") ||
+			list.classList.contains("filtering") ||
 			(e.target as Element).closest(".cover")
 		)
 			return;

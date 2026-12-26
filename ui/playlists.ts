@@ -52,7 +52,78 @@ function closeMenu() {
 	menu.hidden = true;
 	toggle.setAttribute("aria-expanded", "false");
 }
+function search(id: string, apply: () => void) {
+	const field = get<HTMLInputElement>(id),
+		bar = get(`${id}Bar`),
+		button = get(`${id}Toggle`);
+	function close() {
+		field.value = "";
+		bar.hidden = true;
+		button.setAttribute("aria-expanded", "false");
+		apply();
+	}
+	button.onclick = () => {
+		if (!bar.hidden) {
+			close();
+			return;
+		}
+		bar.hidden = false;
+		button.setAttribute("aria-expanded", "true");
+		field.focus();
+	};
+	const dismiss = () => {
+		close();
+		button.focus();
+	};
+	(bar.querySelector("button") as HTMLButtonElement).onclick = dismiss;
+	field.oninput = apply;
+	field.onkeydown = (e) => {
+		if (e.key === "Enter" || e.key === "Escape") e.preventDefault();
+		if (e.key === "Escape") {
+			e.stopPropagation();
+			dismiss();
+		}
+	};
+	return close;
+}
+const query = (id: string) =>
+	get<HTMLInputElement>(id).value.trim().toLowerCase();
+const resetSongs = search("songFind", () => {
+	filterSongs();
+	get("list").scrollTop = 0;
+});
+const resetMembers = search("memberFind", () => {
+	const term = query("memberFind");
+	let matches = 0;
+	for (const label of members.querySelectorAll("label")) {
+		label.hidden = !(label.textContent ?? "").toLowerCase().includes(term);
+		if (!label.hidden) matches++;
+	}
+	get("memberFindEmpty").hidden = !term || matches > 0;
+	members.scrollTop = 0;
+});
+export function filterSongs() {
+	const term = query("songFind");
+	const ids = current ? new Set(current.tracks) : null;
+	get("list").classList.toggle("filtering", !!term);
+	let count = 0;
+	for (const [id, t] of tracks) {
+		const row = get(`row${id}`);
+		if (!row) continue;
+		const visible =
+			(!ids || ids.has(id)) &&
+			(!term ||
+				t.tags.title.toLowerCase().includes(term) ||
+				t.tags.artist.toLowerCase().includes(term));
+		if (row.hidden === visible) row.hidden = !visible;
+		if (visible) count++;
+	}
+	get("count").textContent = countText(count);
+	get("songFindEmpty").hidden =
+		!term || count > 0 || !(current?.tracks.length ?? tracks.size);
+}
 function show(list?: Playlist) {
+	if (current?.id !== list?.id) resetSongs();
 	current = list;
 	const parent = get("list");
 	let next = parent.querySelector(".row");
@@ -63,19 +134,11 @@ function show(list?: Playlist) {
 		next = row.nextElementSibling;
 	}
 	closeMenu();
-	const ids = list ? new Set(list.tracks) : null;
-	let count = 0;
-	for (const id of tracks.keys()) {
-		const visible = !ids || ids.has(id);
-		const row = get(`row${id}`);
-		if (row.hidden === visible) row.hidden = !visible;
-		if (visible) count++;
-	}
+	filterSongs();
 	const empty = document.getElementById("empty");
 	if (empty) empty.hidden = !!list || tracks.size > 0;
-	custom.hidden = !list || count > 0;
+	custom.hidden = !list || list.tracks.length > 0;
 	get("heading").textContent = list?.name ?? "All songs";
-	get("count").textContent = countText(count);
 	get("manage").hidden = !list;
 	get("panel").style.setProperty("--playlist", list?.color ?? "var(--accent)");
 	for (const node of Array.from(menu.children))
@@ -153,6 +216,7 @@ function edit(p?: Playlist) {
 		`#${Array.from({ length: 3 }, () => Math.floor(85 + Math.random() * 171).toString(16)).join("")}`;
 	const ids = new Set(p?.tracks);
 	members.replaceChildren();
+	resetMembers();
 	if (!tracks.size) members.textContent = "Import audio to add tracks later.";
 	for (const id of new Set([...(p?.tracks ?? []), ...all])) {
 		const t = tracks.get(id);
