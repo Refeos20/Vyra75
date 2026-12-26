@@ -104,13 +104,31 @@ impl Voice {
         v * f32::from(volume) / 100.
     }
 }
+fn clear_sample(db: &rusqlite::Connection, kit: &Kit) -> Result<(), String> {
+    let mut sample = kit.sound.lock().map_err(message)?;
+    db.execute("DELETE FROM click_sample WHERE id=1", [])
+        .map_err(message)?;
+    kit.set(0, 4, 0);
+    *sample = None;
+    Ok(())
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SampleAction {
+    Load,
+    Choose,
+    Clear,
+}
+
 #[tauri::command]
 pub async fn click_sound(
     app: tauri::AppHandle,
     library: State<'_, Library>,
     player: State<'_, Player>,
-    choose: bool,
+    action: SampleAction,
 ) -> Result<Option<String>, String> {
+    let choose = matches!(action, SampleAction::Choose);
     let path = if choose {
         let Some(file) = app
             .dialog()
@@ -126,6 +144,10 @@ pub async fn click_sound(
     };
     let db = library.db().map_err(message)?;
     db.execute_batch("CREATE TABLE IF NOT EXISTS click_sample(id INTEGER PRIMARY KEY CHECK(id=1),name TEXT NOT NULL,bytes BLOB NOT NULL)").map_err(message)?;
+    if matches!(action, SampleAction::Clear) {
+        clear_sample(&db, &player.levels.9)?;
+        return Ok(None);
+    }
     let (name, data) = if let Some(path) = path {
         let mut data = Vec::new();
         const LIMIT: u64 = 12 * 1024 * 1024;
@@ -174,6 +196,26 @@ pub async fn click_sound(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn clears_only_saved_sample() {
+        let db = rusqlite::Connection::open_in_memory().unwrap();
+        db.execute_batch("CREATE TABLE click_sample(id INTEGER PRIMARY KEY); INSERT INTO click_sample VALUES(1);").unwrap();
+        let kit = Kit::default();
+        *kit.sound.lock().unwrap() = Some(Arc::new(Sound {
+            hz: 8000,
+            pcm: vec![1.],
+        }));
+        kit.set(50, 4, 0);
+        clear_sample(&db, &kit).unwrap();
+        assert!(kit.sound.lock().unwrap().is_none());
+        assert_eq!(kit.settings.load(Ordering::Relaxed) as u8, 0);
+        assert_eq!(
+            db.query_row("SELECT COUNT(*) FROM click_sample", [], |row| row
+                .get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+    }
     #[test]
     fn independent_rate_pitch_and_gain() {
         let kit = Kit::default();

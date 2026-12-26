@@ -123,7 +123,7 @@
 <label class="bus">Click volume<input id="clickVolume" type="range" min="0" max="100" value="50"><output id="clickValue">50%</output></label>
 <div id="sampleKit">
 <div class="bus"><label>Custom metronome <input type="checkbox" id="sampleOn" disabled></label><button type="button" id="pickSound">Choose sound</button></div>
-<small id="sampleName">First 5 seconds · up to 12 MB</small>
+<div class="bus"><small id="sampleName">No sound selected · first 5 seconds · up to 12 MB</small><button type="button" id="clearSound" disabled title="Remove the saved metronome sound">Clear sound</button></div>
 <label>Volume<input type="range" id="sampleGain" min="0" max="100" value="40"><output id="sampleGainText"></output></label>
 <label>Beat speed<input type="range" id="pulseRate" min="1" max="16" value="4"><output id="pulseRateText"></output></label>
 <label>Pitch<input type="range" id="samplePitch" min="-24" max="24" value="0"><output id="samplePitchText"></output></label>

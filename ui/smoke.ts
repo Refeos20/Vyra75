@@ -327,6 +327,7 @@ export async function inspectControls(expected: number) {
 	requireState(
 		visible("clickVolume") &&
 			visible("pickSound") &&
+			visible("clearSound") &&
 			visible("sampleGain") &&
 			visible("pulseRate") &&
 			visible("samplePitch") &&

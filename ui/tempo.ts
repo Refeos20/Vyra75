@@ -56,14 +56,23 @@ for (const slider of [gain, pulse, tuning]) {
 }
 labels();
 custom.onchange = send;
-async function sound(pick: boolean) {
-	choose.disabled = true;
+const clearSound = get<HTMLButtonElement>("clearSound");
+async function sound(action: "choose" | "load" | "clear") {
+	choose.disabled = clearSound.disabled = true;
 	try {
-		const name = await invoke<string | null>("click_sound", { choose: pick });
+		const name = await invoke<string | null>("click_sound", { action });
+		if (action === "clear") {
+			loaded = false;
+			custom.checked = false;
+			get("sampleName").textContent =
+				"No sound selected · first 5 seconds · up to 12 MB";
+			send();
+			return;
+		}
 		if (!name) return;
 		loaded = true;
 		get("sampleName").textContent = `${name} · first 5 s`;
-		if (pick) {
+		if (action === "choose") {
 			custom.checked = true;
 			enabled.checked = false;
 		}
@@ -72,9 +81,11 @@ async function sound(pick: boolean) {
 		note.textContent = String(e);
 	} finally {
 		choose.disabled = false;
+		clearSound.disabled = !loaded;
 	}
 }
-choose.onclick = () => void sound(true);
+choose.onclick = () => void sound("choose");
+clearSound.onclick = () => void sound("clear");
 const keys = new Map<number, string>();
 volume.value = localStorage.getItem("clickVolume") ?? "50";
 get("clickValue").textContent = `${volume.value}%`;
@@ -214,7 +225,7 @@ export function tempoTrack(id?: number, songTags?: { bpm: number | null }) {
 }
 refresh.onclick = () => void scan(true);
 enabled.onchange = send;
-void sound(false);
+void sound("load");
 bpm.oninput = () => {
 	if (!current) return;
 	version++;
